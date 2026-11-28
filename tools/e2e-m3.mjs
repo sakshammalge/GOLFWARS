@@ -96,6 +96,7 @@ try {
   await A.fill('#nick', 'Ada');
   await A.click('#create-room');
   await A.waitForSelector('#room-code');
+  await A.click('#course-practice'); // M5: these checks use the 3-hole practice course
   const code = (await A.innerText('#room-code')).trim();
   assert(/^[A-HJ-NP-Z]{5}$/.test(code), `room code looks right (${code})`);
 
@@ -150,12 +151,16 @@ try {
   const before = await bView();
   await A.mouse.move(640, 360);
   await A.keyboard.down('KeyW');
-  await sleep(1500);
-  await A.keyboard.up('KeyW');
-  await waitUntil(async () => {
-    const now = await bView();
-    return now && Math.hypot(now[0] - before[0], now[2] - before[2]) > 1;
-  }, "B sees A's Windup run");
+  // Keep running until B has seen it: software GL can run A's sim well below real time, so a
+  // fixed 1.5 s press sometimes covered less than 1 m (the old flaky failure).
+  try {
+    await waitUntil(async () => {
+      const now = await bView();
+      return now && Math.hypot(now[0] - before[0], now[2] - before[2]) > 1;
+    }, "B sees A's Windup run");
+  } finally {
+    await A.keyboard.up('KeyW');
+  }
   const a2 = await st(A);
   assert(a2.predErrorCm < 5, `A's prediction error is small (${a2.predErrorCm.toFixed(2)} cm)`);
 

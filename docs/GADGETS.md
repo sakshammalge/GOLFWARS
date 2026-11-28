@@ -1,6 +1,6 @@
 # Gadgets (M4)
 
-Gadget crates (cardboard boxes with a "?") sit on side paths of every hole. Walk into one while your slot is empty to get a random gadget (you can hold one at a time; a crate you cannot take stays full). A taken crate comes back after 20 s. Press **Q** to use the gadget. The server decides everything: it must be a hole in play, you must hold a gadget, wait at least 0.5 s since you got it, and your Windup must be on its feet (not toppled, not unwound). Gadgets and crates reset at the start of every hole.
+Gadget crates (cardboard boxes with a "?") sit on side paths of every hole (1 to 3 per Kitchen Table hole, 2 to 3 on the practice holes). Walk into one while your slot is empty to get a random gadget (you can hold one at a time; a crate you cannot take stays full). A taken crate comes back after 20 s. Press **Q** to use the gadget. The server decides everything: it must be a hole in play, you must hold a gadget, wait at least 0.5 s since you got it, and your Windup must be on its feet (not toppled, not unwound). Gadgets and crates reset at the start of every hole.
 
 All numbers are in `BALANCE` (`packages/shared/src/balance.ts`). In dev you can change them live with `apps/server/balance.dev.json` (see `balance.dev.example.json`).
 

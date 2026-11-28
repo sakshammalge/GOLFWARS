@@ -109,6 +109,7 @@ try {
   await A.fill('#nick', 'Ada');
   await A.click('#create-room');
   await A.waitForSelector('#room-code');
+  await A.click('#course-practice'); // M5: these checks use the 3-hole practice course
   const link = await A.inputValue('#share-link');
   await B.goto(`${link}&cheats`);
   await B.fill('#nick', 'Bob');
