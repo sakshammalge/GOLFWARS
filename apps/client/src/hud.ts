@@ -16,8 +16,11 @@ export class Hud {
   private readonly banner = document.createElement('div');
   private readonly card = document.createElement('div');
   private readonly gadget = document.createElement('div');
+  private readonly hazard = document.createElement('div');
+  private readonly fps = document.createElement('div');
   private gadgetShown: GadgetType | null | undefined = undefined;
   private toastTimer = 0;
+  private infoKey = '';
 
   constructor() {
     this.root.id = 'hud';
@@ -45,16 +48,22 @@ export class Hud {
     this.card.id = 'scorecard';
     this.card.hidden = true;
     this.gadget.id = 'hud-gadget';
+    this.hazard.id = 'hud-hazard';
+    this.hazard.hidden = true;
+    this.fps.id = 'hud-fps';
+    this.fps.hidden = true;
     this.setGadget(null);
 
     const hint = document.createElement('div');
     hint.id = 'hud-hint';
     hint.textContent =
-      'WASD run  |  Shift sprint  |  Space jump  |  Hold LEFT MOUSE next to your ball to charge, release to hit  |  Right-click or F: bonk  |  Q: use gadget  |  Z/C or right-drag: camera  |  Arrows: fine aim  |  F3: debug';
+      'WASD run  |  Shift sprint  |  Hold left mouse by your ball to hit  |  F bonk  |  Q gadget  |  Z/C orbit  |  Esc menu';
     this.root.append(
       this.strokes,
       this.keyBox,
       this.gadget,
+      this.hazard,
+      this.fps,
       this.toast,
       this.banner,
       this.prompt,
@@ -92,8 +101,43 @@ export class Hud {
     this.root.style.display = visible ? '' : 'none';
   }
 
-  setStrokes(text: string): void {
-    this.strokes.textContent = text;
+  /** Top bar: hole number and name, par, your strokes and (online) the hole timer. */
+  setInfo(info: {
+    hole: number;
+    holes: number;
+    name: string;
+    par: number;
+    strokes: number;
+    clock?: string | null;
+  }): void {
+    const key = JSON.stringify(info);
+    if (key === this.infoKey) return;
+    this.infoKey = key;
+    const chunk = (cls: string, text: string): HTMLElement => {
+      const e = document.createElement('span');
+      e.className = cls;
+      e.textContent = text;
+      return e;
+    };
+    this.strokes.replaceChildren(
+      chunk('hole', `Hole ${info.hole}/${info.holes}`),
+      chunk('name', info.name),
+      chunk('par', `Par ${info.par}`),
+      chunk('str', `Strokes ${info.strokes}`),
+      ...(info.clock ? [chunk('clock', info.clock)] : []),
+    );
+  }
+
+  /** Warning toast for a live hazard about to act (null hides it). */
+  setHazard(text: string | null): void {
+    this.hazard.hidden = text === null;
+    if (text !== null && this.hazard.textContent !== text) this.hazard.textContent = text;
+  }
+
+  /** FPS counter (null hides it). */
+  setFps(fps: number | null): void {
+    this.fps.hidden = fps === null;
+    if (fps !== null) this.fps.textContent = `${Math.round(fps)} FPS`;
   }
 
   /** `power` in 0..1, or null to hide the meter. */
@@ -143,11 +187,15 @@ export class Hud {
   }
 
   /** End-of-course scorecard with a "Play again" button. Pass null to hide. */
-  showScorecard(card: Scorecard | null, onPlayAgain: () => void = () => {}): void {
+  showScorecard(
+    card: Scorecard | null,
+    onPlayAgain: () => void = () => {},
+    courseName = 'Kitchen Table',
+  ): void {
     this.card.hidden = card === null;
     if (card === null) return;
     const title = document.createElement('h2');
-    title.textContent = 'Kitchen Table \u2013 Scorecard';
+    title.textContent = `${courseName} \u2013 Scorecard`;
     const table = document.createElement('table');
     const head = table.insertRow();
     for (const t of ['Hole', 'Par', 'Strokes', '+/-']) {
