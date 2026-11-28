@@ -1,4 +1,4 @@
-name: Deploy client (Cloudflare Pages)
+name: Deploy client (Cloudflare Pages, optional)
 
 on:
   push:

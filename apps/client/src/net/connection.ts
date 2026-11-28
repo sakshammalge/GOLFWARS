@@ -1,7 +1,7 @@
 import { Client, type Room } from 'colyseus.js';
+import { resolveServerUrl } from './serverUrl.js';
 import {
   ClockSync,
-  DEFAULT_SERVER_PORT,
   GOLF_ROOM,
   LagSim,
   MessageType,
@@ -20,10 +20,15 @@ import {
   type Snapshot,
 } from '@golfwars/shared';
 
-/** The Colyseus server. On a LAN the default (same host as the page, port 2567) just works. */
-export const SERVER_URL: string =
-  import.meta.env.VITE_SERVER_URL ??
-  `ws://${location.hostname || 'localhost'}:${DEFAULT_SERVER_PORT}`;
+/** The Colyseus server for this page (see `resolveServerUrl`). */
+export const SERVER_URL: string = resolveServerUrl({
+  envUrl: import.meta.env.VITE_SERVER_URL,
+  dev: import.meta.env.DEV,
+  protocol: location.protocol,
+  hostname: location.hostname,
+  host: location.host,
+  port: location.port,
+});
 
 const SESSION_KEY = 'golfwars.session';
 

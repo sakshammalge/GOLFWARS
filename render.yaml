@@ -1,15 +1,19 @@
+# One free Render web service runs everything: the game server AND the website (the built client
+# is served by the same Node process, WebSockets on the same port). See docs/DEPLOY.md.
 services:
   - type: web
     name: golfwars-server
     runtime: node
     plan: free
-    region: oregon
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build:libs && pnpm --filter @golfwars/server build
+    region: singapore
+    # --prod=false: NODE_ENV=production would otherwise skip the dev dependencies (tsc, vite).
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build:libs && pnpm --filter @golfwars/server build && pnpm --filter @golfwars/client build
     startCommand: pnpm --filter @golfwars/server start
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_VERSION
         value: 20
       - key: NODE_ENV
         value: production # the dev balance file hot reload is ignored in production
+      # Never set GOLFWARS_CHEATS here (test-only hook).

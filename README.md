@@ -13,6 +13,10 @@ pnpm dev
 
 This starts the Colyseus server on `ws://localhost:2567` and the client on http://localhost:5173. The title screen offers **Create room** and **Join room** (online with friends), **How to play** (a 2-minute offline tutorial hole) and **Solo practice** (three short holes, no server needed), plus **Settings**.
 
+### Play online (free, one link)
+
+The game server also serves the website, so one free Render service is all you need: sign up at render.com with GitHub, **New > Blueprint**, pick this repo, **Apply**, then open the URL Render shows (for example https://golfwars-server.onrender.com), press **Create room** and share the link. The free tier sleeps after about 15 minutes idle (first visit then takes about a minute). Full guide: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ### Playing with friends (M3 online multiplayer)
 
 1. Run `pnpm dev`, open http://localhost:5173 and press **Create room**. You get a 5-letter room code and a share link such as `http://localhost:5173/?room=KQZMT`.
@@ -87,4 +91,4 @@ docs/              Docs: DEPLOY.md, tasks/
 - [docs/NETCODE.md](docs/NETCODE.md): tick rates, messages, prediction, lag compensation, bandwidth
 - [docs/COURSES.md](docs/COURSES.md): authoring holes, pieces, hazards, the solver and tests
 - [docs/GADGETS.md](docs/GADGETS.md): gadgets, crates and tuning
-- [docs/DEPLOY.md](docs/DEPLOY.md): Render + Cloudflare Pages setup
+- [docs/DEPLOY.md](docs/DEPLOY.md): one-click Render deploy (Cloudflare Pages is optional)
