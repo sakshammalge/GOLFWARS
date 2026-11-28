@@ -1,4 +1,4 @@
-import { KITCHEN_TABLE } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE } from '@golfwars/courses';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics } from '../physics/golfSim.js';
 import { MATCH, NET, type MatchConfig } from '../net/config.js';
@@ -74,7 +74,7 @@ describe('MatchSim', () => {
     startPlaying(m);
     const yaw = 0;
     const ev = run(m, 1, (s) => (s === 0 ? [inp(NO_INPUT, 1e9, [yaw, 0, 0.5])] : []));
-    expect(ev).toContainEqual({ k: 'shot', p: 0 });
+    expect(ev).toContainEqual(expect.objectContaining({ k: 'shot', p: 0 }));
     expect(m.players.get(0)!.round.strokes).toBe(1);
     run(m, 30);
     expect(m.ballOf(0)!.position()[2]).toBeLessThan(m.hole.tee[2] - 0.3);

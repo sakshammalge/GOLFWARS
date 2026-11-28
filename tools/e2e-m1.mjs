@@ -73,7 +73,11 @@ try {
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await page.waitForTimeout(200);
-  assert(/Strokes 1/.test(await text('#hud-strokes')), 'Escape cancels the charge (no stroke)');
+  assert(/Strokes 1/.test(await text('#hud-strokes')), 'Escape does not cost a stroke');
+  // M5: with no charge to cancel, Escape opens the pause menu; Resume closes it again.
+  assert(await page.locator('#pause').isVisible(), 'Escape opens the pause menu');
+  await page.click('#pause-resume');
+  assert(!(await page.locator('#pause').isVisible()), 'Resume closes the pause menu');
 
   // F3 debug overlay with collider wireframe.
   await page.keyboard.press('F3');

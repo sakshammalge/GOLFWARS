@@ -11,7 +11,8 @@ import { CameraRig } from './cameraRig.js';
 import { DebugOverlay } from './debugOverlay.js';
 import { Keys } from './input.js';
 
-export const SKY_COLOR = 0x9fd3f2;
+/** Night in the Big House: deep dusk blue behind the table lamp's warm light. */
+export const SKY_COLOR = 0x1c2540;
 
 export interface Stage {
   scene: Scene;
@@ -42,8 +43,8 @@ export function createStage(container: HTMLElement): Stage {
   const keys = new Keys();
   const rig = new CameraRig(camera, renderer.domElement, keys);
 
-  scene.add(new HemisphereLight(0xdff1ff, 0x8a7355, 1.5));
-  const sun = new DirectionalLight(0xfff1d6, 2.2);
+  scene.add(new HemisphereLight(0xb9c8ff, 0x7a6048, 1.7));
+  const sun = new DirectionalLight(0xffe3b8, 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 4;

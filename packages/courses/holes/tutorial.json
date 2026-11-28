@@ -1,0 +1,21 @@
+{
+  "id": "tutorial",
+  "name": "How to Play",
+  "par": 4,
+  "theme": "tutorial",
+  "tee": [0, 0, 8],
+  "startYaw": 0,
+  "pieces": [
+    { "type": "floor", "position": [0, -0.2, 3], "rotation": 0, "size": [6, 0.4, 14], "surface": "felt", "color": 4106844 },
+    { "type": "floor", "position": [0, -0.2, -7.5], "rotation": 0, "size": [6, 0.4, 7], "surface": "felt", "color": 4106844 },
+    { "type": "cup", "position": [0, -0.2, -12], "rotation": 0, "size": [6, 0.4, 2], "surface": "felt" },
+    { "type": "wall", "position": [0, 0.5, 10.15], "rotation": 0, "size": [6.6, 1.4, 0.3], "surface": "wood" },
+    { "type": "wall", "position": [0, 0.5, -13.15], "rotation": 0, "size": [6.6, 1.4, 0.3], "surface": "wood" },
+    { "type": "wall", "position": [-3.15, 0.5, -1.5], "rotation": 0, "size": [0.3, 1.4, 23], "surface": "wood" },
+    { "type": "wall", "position": [3.15, 0.5, -1.5], "rotation": 0, "size": [0.3, 1.4, 23], "surface": "wood" },
+    { "type": "windingPost", "position": [-2, 0.6, 3.5], "rotation": 0, "size": [0.4, 1.2, 0.4], "surface": "wood" },
+    { "type": "crate", "position": [2.2, 0.3, -5.5], "rotation": 0 }
+  ],
+  "cup": { "position": [0, 0, -12] },
+  "route": [[0, 8], [0, 0], [0, -8], [0, -10.8]]
+}

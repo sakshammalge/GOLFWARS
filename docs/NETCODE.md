@@ -40,6 +40,10 @@ The client applies each input immediately (`Predictor.step`) and keeps unacked i
 
 Gadget logic runs only on the server (`GadgetEffects`); the use request is the `gadget` input flag, validated there (owns a gadget, not frozen or toppled, cooldown). Effects on a Windup are applied through a `WindupEnv {speedScale, drift}` passed into `Windup.step`. **Gum** slowing is predicted by the client: patches come in snapshots and are quantised to 1/128 m on both sides, so replay matches the server. **Fan** wind is deliberately not predicted (it would need exact timing of someone else's input); it appears as reconciliation errors that the visual smoother hides. Effects on balls (trap, push, pull, stop) are applied before the world step and the client only interpolates the result.
 
+## Course hazards (M5)
+
+Protocol version 4. `PlayerState.windup` (uint8, which of the four models) and `GolfState.course` (the lobby's chosen course) are plain schema fields; the shot event carries its power (`w`, percent) so every client can scale the hit sound. Live hazards add NO traffic: each hazard is a pure function of the server tick (`packages/courses/src/hazards.ts`). The server steps its kinematic hazard bodies from `MatchSim`'s tick; clients draw the same pose at the interpolated render tick. Moving hazards (tilter, slider, roller) exist only in the shared ball world; Windup lane worlds and the aim preview load them in 'static' mode (a tilter becomes a flat plank, sliders and rollers are absent), so prediction stays identical to the server. See [COURSES.md](COURSES.md).
+
 ## Everything else: interpolation
 
 Remote Windups and all balls are drawn ~100 ms (6 ticks) behind the newest data. `SnapshotClock` maps local time to server ticks from a windowed minimum of arrival times (so the 100 ms is behind what arrived, independent of RTT; it never runs backwards). `SnapshotBuffer` lerps between the two bracketing snapshots, holds the newest when starved (no extrapolation) and does not lerp across jumps over 3 m (respawn, out of bounds). `ClockSync` (pings, lowest-RTT sample wins) provides RTT and a server tick estimate for the F3 panel.
@@ -61,8 +65,9 @@ Remote Windups and all balls are drawn ~100 ms (6 ticks) behind the newest data.
 | 8 | 2.90 KB/s, 19.2/s | 3.01 KB/s | 0.54 ms / 4.3 ms (3.2%) |
 | 8 (M4 build) | 2.79 KB/s | 2.89 KB/s | 0.45 ms / 2.8 ms (2.7%) |
 | 8 (M4, bots using gadgets) | 3.45 KB/s | 3.57 KB/s | 0.60 ms / 9.1 ms (3.6%) |
+| 8 (M5 build, Kitchen Table, hazards on, protocol 4) | 2.93 KB/s | 3.03 KB/s | 0.89 ms / 60.8 ms* (5.4%) |
 
-Payload bytes (WebSocket framing adds about 4 bytes per message, so ~+0.1 KB/s). A full 8-player keyframe is under 250 bytes. Client -> server is about 30 packets/s of ~50 bytes.
+*The max tick is a start-up spike with other CPU-heavy jobs running on the same machine. Payload bytes (WebSocket framing adds about 4 bytes per message, so ~+0.1 KB/s). A full 8-player keyframe is under 250 bytes. Client -> server is about 30 packets/s of ~50 bytes.
 
 ## Known limits
 
@@ -71,5 +76,5 @@ Payload bytes (WebSocket framing adds about 4 bytes per message, so ~+0.1 KB/s).
 - No extrapolation: during a long snapshot gap remote Windups freeze, then catch up.
 - Lag-compensation rewind is capped at 150 ms, so at 150 ms RTT a bonk on a fast-running target can still miss a little.
 - Rooms live in one server process; room codes are unique per process only. The free Render tier sleeps after inactivity (first connect takes 30-60 s).
-- One map ("Kitchen Table", 3 holes); matches cannot be joined once started (only reconnected into).
+- Two courses ("Kitchen Table", 6 holes, and "Practice", 3 holes); matches cannot be joined once started (only reconnected into).
 - Fan wind is not predicted, so a Windup caught in a fan shows small smoothed corrections.

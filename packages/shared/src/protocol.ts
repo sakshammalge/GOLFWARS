@@ -1,7 +1,7 @@
 import type { GadgetType } from './gadgets/types.js';
 
 /** Bump when client and server can no longer talk to each other. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Name of the game room. A room's id is its 5-letter room code. */
 export const GOLF_ROOM = 'golf';
@@ -25,6 +25,10 @@ export const MessageType = {
   /** c: lobby actions. */
   SetNick: 'nick',
   SetColor: 'color',
+  /** c: lobby, pick one of the four Windup models (`{windup: 0..3}`). */
+  SetWindup: 'windup',
+  /** c: lobby, host only: pick the course (`{course: id}`). */
+  SetCourse: 'course',
   Ready: 'ready',
   Start: 'start',
   /** c: host, at the results: `{mode: 'again'}` = new match with the same players, else back to the lobby. */
@@ -60,6 +64,8 @@ export interface JoinOptions {
   nickname?: string;
   /** Preferred colour index (0..7); the server picks a free one if it is taken. */
   color?: number;
+  /** Windup model index (0..3). */
+  windup?: number;
   protocol?: number;
 }
 
@@ -67,7 +73,8 @@ export type LobbyPhase = 'lobby' | 'match';
 
 /** Discrete things that happen in a match, broadcast reliably (the physics goes in snapshots). */
 export type GameEvent =
-  | { k: 'shot'; p: number }
+  /** `w` = shot power in percent (0..100), for the hit sound. */
+  | { k: 'shot'; p: number; w?: number }
   | { k: 'oob'; p: number }
   /** `r` = finish order on this hole (1 = first), `b` = the bonus it earns (-2, -1, 0). */
   | { k: 'holed'; p: number; s: number; r: number; b: number }

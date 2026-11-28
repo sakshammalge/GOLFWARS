@@ -14,6 +14,8 @@ export interface PlayerRow {
   nickname: string;
   slot: number;
   color: number;
+  /** Windup model index (0..3). */
+  windup: number;
   connected: boolean;
   abandoned: boolean;
   host: boolean;

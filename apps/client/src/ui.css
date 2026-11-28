@@ -1,3 +1,22 @@
+/* GolfWars UI theme: night-time toy box. Navy panels, brass accents, rounded corners. */
+:root {
+  --ink: #fff7e6;
+  --panel: rgba(14, 20, 40, 0.84);
+  --panel-line: rgba(255, 220, 150, 0.22);
+  --brass: #d9a441;
+  --brass-hi: #f2c85b;
+  --good: #4fbf8f;
+  --bad: #ef5a4c;
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+}
+button {
+  font-family: inherit;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--brass-hi);
+  outline-offset: 2px;
+}
 /* Menu, lobby, nameplates, leaderboard, match scoreboard and the netcode debug panel. */
 .screen {
   position: fixed;
@@ -5,10 +24,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.18), transparent 55%),
-    linear-gradient(160deg, #2f6b4f, #1b3a2c 70%);
-  color: #fff;
+  /* The 3D turntable shows through on the right; the left darkens for the menu card. */
+  background: linear-gradient(
+    90deg,
+    rgba(10, 16, 32, 0.88) 0%,
+    rgba(10, 16, 32, 0.62) 45%,
+    rgba(10, 16, 32, 0.1) 100%
+  );
+  color: var(--ink);
   z-index: 20;
 }
 .screen[hidden],
@@ -637,4 +660,408 @@
   to {
     box-shadow: 0 0 14px 2px rgba(255, 226, 122, 0.7);
   }
+}
+
+/* ---------------------------------------------------------------- title screen */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+}
+.card button.primary,
+.card button.on,
+#match-board button.on {
+  background: linear-gradient(180deg, #e0b04e, #b8862d);
+  color: #2a1c05;
+  box-shadow: 0 2px 0 #7a5a1a;
+}
+.card button.primary:hover {
+  background: linear-gradient(180deg, #f2c85b, #cf9a38);
+}
+.card input[type='text']:focus {
+  border-color: var(--brass-hi);
+}
+.title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 5vw;
+  width: 100%;
+  box-sizing: border-box;
+}
+.logo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  position: relative;
+}
+.logo h1 {
+  margin: 0;
+  font-size: clamp(56px, 8vw, 96px);
+  line-height: 0.95;
+  letter-spacing: -1px;
+  font-weight: 900;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+}
+.logo h1 .g {
+  color: var(--brass-hi);
+}
+.logo h1 .w {
+  color: #fff7e6;
+  margin-left: 4px;
+  -webkit-text-stroke: 0;
+}
+.logo .tagline {
+  font-size: 18px;
+  margin: 6px 0 0;
+  opacity: 0.85;
+  letter-spacing: 0.5px;
+}
+.logo-key {
+  position: absolute;
+  top: -40px;
+  right: -20px;
+  width: 64px;
+  height: 64px;
+  animation: key-turn 3.2s linear infinite;
+}
+.logo-key::before,
+.logo-key::after {
+  content: '';
+  position: absolute;
+  background: var(--brass);
+  border-radius: 6px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+}
+.logo-key::before {
+  left: 0;
+  top: 22px;
+  width: 64px;
+  height: 20px;
+}
+.logo-key::after {
+  left: 26px;
+  top: 0;
+  width: 12px;
+  height: 64px;
+  border-radius: 8px;
+  background: #b8862d;
+}
+@keyframes key-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.title-wrap .card {
+  width: 320px;
+  flex: none;
+}
+.card .row.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ------------------------------------------------------------------- lobby */
+.card.lobby-card {
+  width: min(780px, 92vw);
+  max-width: 780px;
+  gap: 14px;
+  margin-right: auto;
+  margin-left: 4vw;
+}
+#lobby.screen {
+  justify-content: flex-start;
+}
+.lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.lobby-head .share {
+  flex: 1;
+  min-width: 260px;
+  max-width: 420px;
+}
+.lobby-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.lobby-cols .col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.windups {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.card button.windup-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 6px;
+  font-size: 12px;
+  border: 3px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+}
+.card button.windup-opt.sel {
+  background: rgba(255, 220, 150, 0.2);
+}
+.windup-opt img {
+  width: 72px;
+  height: 72px;
+  image-rendering: auto;
+}
+.courses {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card button.course-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  border: 2px solid transparent;
+}
+.card button.course-opt small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.card button.course-opt.sel {
+  border-color: var(--brass-hi);
+  background: rgba(255, 220, 150, 0.18);
+}
+.card button.course-opt:disabled:not(.sel) {
+  opacity: 0.4;
+  cursor: default;
+}
+.player .pw {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-right: 8px;
+}
+
+/* ----------------------------------------------------- settings / pause modals */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 20, 0.62);
+  color: var(--ink);
+  z-index: 40;
+}
+.modal[hidden] {
+  display: none;
+}
+.modal .card {
+  width: 360px;
+}
+.modal .card.settings-card {
+  width: 420px;
+}
+.modal h2 {
+  margin: 0;
+  text-align: center;
+}
+.modal h3 {
+  margin: 4px 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.65;
+}
+.modal .hint.center {
+  text-align: center;
+  margin: -6px 0 0;
+}
+.set-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.set-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.set-row.check {
+  grid-template-columns: 22px 1fr;
+  cursor: pointer;
+}
+.set-row .val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.set-row input[type='range'] {
+  accent-color: var(--brass-hi);
+  width: 100%;
+}
+.set-row input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--brass-hi);
+}
+.card button.alt {
+  background: rgba(239, 90, 76, 0.28);
+}
+.card .row.confirm {
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------------- HUD */
+#hud-strokes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel) !important;
+  border: 1px solid var(--panel-line);
+  font-size: 17px !important;
+  padding: 7px 18px !important;
+  top: 8px !important;
+}
+#hud-strokes .hole {
+  color: var(--brass-hi);
+}
+#hud-strokes .name {
+  font-weight: 700;
+}
+#hud-strokes .par {
+  opacity: 0.85;
+}
+#hud-strokes .clock {
+  padding: 1px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  font-variant-numeric: tabular-nums;
+}
+#hud-hazard {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  border-radius: 10px;
+  background: rgba(239, 90, 76, 0.92);
+  border: 2px solid #ffd9d4;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  animation: hz-pulse 0.5s ease-in-out infinite alternate;
+}
+#hud-hazard[hidden] {
+  display: none;
+}
+@keyframes hz-pulse {
+  from {
+    transform: translateX(-50%) scale(1);
+  }
+  to {
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+#hud-fps {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#hud-fps[hidden] {
+  display: none;
+}
+#hud-key,
+#hud-gadget,
+#hud-meter {
+  border-color: var(--panel-line) !important;
+}
+
+/* ---------------------------------------------------------------- tutorial */
+#tutorial {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(640px, 92vw);
+  pointer-events: none;
+  color: var(--ink);
+}
+.tut-card {
+  background: var(--panel);
+  border: 2px solid var(--brass);
+  border-radius: 14px;
+  padding: 12px 20px 14px;
+  text-align: center;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+.tut-card.done {
+  pointer-events: auto;
+  padding: 22px 26px;
+}
+.tut-card.done h2 {
+  margin: 0 0 8px;
+  color: var(--brass-hi);
+}
+.tut-card.done .row {
+  justify-content: center;
+  margin-top: 12px;
+}
+.tut-card.done button {
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(180deg, #e0b04e, #b8862d);
+  color: #2a1c05;
+}
+.tut-step {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--brass-hi);
+  font-weight: 700;
+}
+.tut-text {
+  font-size: 19px;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.tut-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.tut-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+.tut-dots span.done {
+  background: var(--good);
+}
+.tut-dots span.now {
+  background: var(--brass-hi);
+  box-shadow: 0 0 0 3px rgba(242, 200, 91, 0.35);
 }

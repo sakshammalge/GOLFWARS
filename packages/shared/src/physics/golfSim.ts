@@ -1,6 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider, RigidBody, World } from '@dimforge/rapier3d-compat';
-import { loadHoleIntoWorld, type Hole, type LoadedHole, type Surface } from '@golfwars/courses';
+import {
+  loadHoleIntoWorld,
+  type Hole,
+  type HazardMode,
+  type LoadedHole,
+  type Surface,
+} from '@golfwars/courses';
+import { applyZoneHazards } from '../hazards.js';
 import { BALL_GROUPS } from '../character/groups.js';
 import { PHYSICS, STEP_DT } from './config.js';
 
@@ -34,15 +41,29 @@ export interface CourseWorld {
   loaded: LoadedHole;
 }
 
-/** Builds the Rapier world for one hole: course colliders only, ready for queries. */
-export function createCourseWorld(hole: Hole): CourseWorld {
+/**
+ * Builds the Rapier world for one hole: course colliders only, ready for queries. `mode` says how
+ * hazards appear (see `HazardMode`); a `dynamic` world must be moved with `loaded.moveHazards(tick)`
+ * before every step, and `startTick` is the tick its hazards start at.
+ */
+export function createCourseWorld(
+  hole: Hole,
+  mode: HazardMode = 'dynamic',
+  startTick = 0,
+): CourseWorld {
   const world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
   world.timestep = STEP_DT;
-  const loaded = loadHoleIntoWorld(world, hole, {
-    surfaces: PHYSICS.surfaces,
-    wallRestitution: PHYSICS.wallRestitution,
-    bumperRestitution: PHYSICS.bumperRestitution,
-  });
+  const loaded = loadHoleIntoWorld(
+    world,
+    hole,
+    {
+      surfaces: PHYSICS.surfaces,
+      wallRestitution: PHYSICS.wallRestitution,
+      bumperRestitution: PHYSICS.bumperRestitution,
+    },
+    mode,
+    startTick,
+  );
   // Course colliders are static: one step puts them in the broad phase so character-controller
   // and ray queries work before the first real tick.
   world.step();
@@ -323,10 +344,18 @@ export class GolfSim {
   readonly world: World;
   readonly loaded: LoadedHole;
   private readonly ball: Ball;
+  /** Steps taken so far: the clock the hole's hazards run on. */
+  tick = 0;
 
-  /** `initPhysics()` must have resolved. */
-  constructor(readonly hole: Hole) {
-    const cw = createCourseWorld(hole);
+  /**
+   * `initPhysics()` must have resolved. `hazards`: `dynamic` (default; hazards move with `tick`),
+   * `static` or `none` (the aim preview uses `static`: it ignores moving hazards).
+   */
+  constructor(
+    readonly hole: Hole,
+    hazards: HazardMode = 'dynamic',
+  ) {
+    const cw = createCourseWorld(hole, hazards);
     this.world = cw.world;
     this.loaded = cw.loaded;
     this.ball = new Ball(this.world, this.loaded);
@@ -368,9 +397,17 @@ export class GolfSim {
 
   /** Advances exactly one fixed step (1/60 s). */
   step(): StepEvents {
+    this.tick++;
+    this.loaded.moveHazards(this.tick);
+    applyZoneHazards(this.hole.hazards, this.tick, [this.ball]);
     this.ball.prepare();
     this.world.step();
     return this.ball.afterStep();
+  }
+
+  /** The ball itself (gadget effects and zone hazards act on it). */
+  get ballRef(): Ball {
+    return this.ball;
   }
 
   /** Releases the Rapier world (WASM memory). */

@@ -8,4 +8,6 @@ export * from './character/index.js';
 export * from './net/index.js';
 export * from './match/index.js';
 export * from './rng.js';
+export * from './hazards.js';
 export * from './gadgets/index.js';
+export * from './solve.js';

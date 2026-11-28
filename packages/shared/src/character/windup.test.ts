@@ -1,5 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { KITCHEN_TABLE, parseHole, type Hole, type HoleInput } from '@golfwars/courses';
+import {
+  PRACTICE_HOLES as KITCHEN_TABLE,
+  parseHole,
+  type Hole,
+  type HoleInput,
+} from '@golfwars/courses';
 import { GolfSim, initPhysics } from '../physics/golfSim.js';
 import { STEP_DT } from '../physics/config.js';
 import { BONK, STAMINA, WINDUP } from './config.js';

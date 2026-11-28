@@ -1,5 +1,5 @@
 import { Room, ServerError, type Client } from '@colyseus/core';
-import { KITCHEN_TABLE, type Hole } from '@golfwars/courses';
+import { DEFAULT_COURSE_ID, getCourse, isCourseId, type Hole } from '@golfwars/courses';
 import {
   GADGETS,
   GOLF_ROOM,
@@ -17,6 +17,7 @@ import {
   generateRoomCode,
   initPhysics,
   isColorIndex,
+  isWindupModelIndex,
   sanitizePacket,
   type GadgetType,
   type GameEvent,
@@ -31,7 +32,8 @@ import { GolfState, PlayerState } from './state.js';
 
 export interface GolfRoomConfig {
   match: MatchConfig;
-  holes: Hole[];
+  /** Fixed holes for every match (tests); by default the lobby's course picker decides. */
+  holes: Hole[] | null;
   /** Seconds a dropped player's seat is held (tests shorten it). */
   reconnectSeconds: number;
   /** Fixes the crate RNG (tests); by default every match gets a random seed. */
@@ -42,7 +44,7 @@ export interface GolfRoomConfig {
 
 export const DEFAULT_ROOM_CONFIG: GolfRoomConfig = {
   match: MATCH,
-  holes: KITCHEN_TABLE,
+  holes: null,
   reconnectSeconds: NET.reconnectSeconds,
 };
 
@@ -106,8 +108,9 @@ export class GolfRoom extends Room<GolfState> {
     state.code = code;
     state.phase = 'lobby';
     state.matchPhase = 'hole-intro';
-    state.holeCount = this.config.holes.length;
+    state.course = DEFAULT_COURSE_ID;
     this.setState(state);
+    state.holeCount = this.holesForMatch().length;
 
     this.onMessage(MessageType.Ping, (client, msg: PingMessage) => {
       if (typeof msg?.t !== 'number') return;
@@ -125,6 +128,17 @@ export class GolfRoom extends Room<GolfState> {
       const color = msg?.color;
       if (!p || this.state.phase !== 'lobby' || !isColorIndex(color)) return;
       if (!this.colorTaken(color, client.sessionId)) p.color = color;
+    });
+    this.onMessage(MessageType.SetWindup, (client, msg: { windup?: unknown }) => {
+      const p = this.player(client);
+      if (p && this.state.phase === 'lobby' && isWindupModelIndex(msg?.windup))
+        p.windup = msg.windup;
+    });
+    this.onMessage(MessageType.SetCourse, (client, msg: { course?: unknown }) => {
+      if (client.sessionId !== this.state.hostId || this.state.phase !== 'lobby') return;
+      if (!isCourseId(msg?.course)) return;
+      this.state.course = msg.course;
+      this.state.holeCount = this.holesForMatch().length;
     });
     this.onMessage(MessageType.Ready, (client, msg: { ready?: unknown }) => {
       const p = this.player(client);
@@ -172,6 +186,7 @@ export class GolfRoom extends Room<GolfState> {
     p.slot = slot;
     p.nickname = cleanNickname(options.nickname, slot + 1);
     p.color = this.pickColor(options.color);
+    p.windup = isWindupModelIndex(options.windup) ? options.windup : slot % 4;
     p.ready = false;
     p.connected = true;
     this.state.players.set(client.sessionId, p);
@@ -250,14 +265,14 @@ export class GolfRoom extends Room<GolfState> {
         if (c) windup?.setPosition([c[0] + num(m.dx), c[1] - 0.3, c[2]]);
         break;
       }
-      // {x, z, yaw}: put the Windup on the floor at (x, z) (floor height 0).
+      // {x, y?, z, yaw}: put the Windup on the floor at (x, z), floor height y (default 0).
       case 'tp':
-        windup?.setPosition([num(m.x), 0, num(m.z)]);
+        windup?.setPosition([num(m.x), num(m.y), num(m.z)]);
         if (windup && typeof m.yaw === 'number') windup.yaw = m.yaw;
         break;
-      // {x, z}: put the ball at rest at (x, z).
+      // {x, y?, z}: put the ball at rest at (x, z), floor height y (default 0).
       case 'ballat':
-        ball?.teleport([num(m.x), 0.152, num(m.z)]);
+        ball?.teleport([num(m.x), num(m.y) + 0.152, num(m.z)]);
         break;
       // {yaw, power}: hit the ball without walking up to it.
       case 'shoot':
@@ -327,7 +342,7 @@ export class GolfRoom extends Room<GolfState> {
     const slots = [...this.state.players.values()].map((p) => p.slot);
     if (slots.length === 0) return;
     const seed = this.config.seed ?? Math.floor(Math.random() * 0x100000000);
-    this.sim = new MatchSim(this.config.holes, slots, this.config.match, seed);
+    this.sim = new MatchSim(this.holesForMatch(), slots, this.config.match, seed);
     this.state.phase = 'match';
     this.state.matchPhase = this.sim.phase;
     this.state.holeIndex = 0;
@@ -338,6 +353,11 @@ export class GolfRoom extends Room<GolfState> {
     this.lastPump = performance.now();
     this.lastScoreKey = '';
     this.syncScores(true);
+  }
+
+  /** The holes of the next match: the config's fixed list (tests) or the lobby's chosen course. */
+  private holesForMatch(): Hole[] {
+    return this.config.holes ?? getCourse(this.state.course).holes;
   }
 
   private resetScores(): void {

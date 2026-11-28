@@ -8,6 +8,8 @@ import {
   MeshStandardMaterial,
   RingGeometry,
   DoubleSide,
+  IcosahedronGeometry,
+  TorusGeometry,
 } from 'three';
 import { STAMINA } from '@golfwars/shared';
 import { createCrateMesh } from './gadgetMeshes.js';
@@ -16,6 +18,7 @@ import {
   pieceQuaternion,
   resolveSize,
   resolveSurface,
+  type Bounds,
   type Hole,
   type Surface,
 } from '@golfwars/courses';
@@ -78,13 +81,18 @@ export function buildHoleMeshes(hole: Hole, opts: { crates?: boolean } = {}): Ho
 
     if (piece.type === 'bumper') {
       const [d, h] = resolveSize(piece);
-      const m = new Mesh(new CylinderGeometry(d / 2, d / 2, h, 20), mat(BUMPER_COLOR));
+      const m = new Mesh(
+        new CylinderGeometry(d / 2, d / 2, h, 20),
+        mat(piece.color ?? BUMPER_COLOR),
+      );
       m.castShadow = m.receiveShadow = true;
       holder.add(m);
       continue;
     }
 
-    const surfaceColor = piece.type === 'wall' ? WALL_COLOR : SURFACE_COLORS[resolveSurface(piece)];
+    const surfaceColor =
+      piece.color ?? (piece.type === 'wall' ? WALL_COLOR : SURFACE_COLORS[resolveSurface(piece)]);
+    if (piece.look === 'teapot') addTeapot(holder, resolveSize(piece));
     for (const box of pieceBoxes(piece)) {
       const m = new Mesh(
         new BoxGeometry(box.half[0] * 2, box.half[1] * 2, box.half[2] * 2),
@@ -153,4 +161,99 @@ function buildWindingPost(position: readonly number[], size: readonly number[]):
   post.add(base, pole, key, ring);
   for (const m of [base, pole, wingA, wingB]) m.castShadow = m.receiveShadow = true;
   return post;
+}
+
+/** A porcelain teapot silhouette on top of a big box: spout, handle, lid and knob (scenery only). */
+function addTeapot(holder: Group, size: readonly number[]): void {
+  const [w, h, d] = size as [number, number, number];
+  const china = mat(0xf2f0ea);
+  const blue = mat(0x3b6fb5);
+  const lid = new Mesh(new CylinderGeometry(w * 0.2, w * 0.26, 0.5, 12), china);
+  lid.position.set(0, h / 2 + 0.25, 0);
+  const knob = new Mesh(new IcosahedronGeometry(0.22, 0), blue);
+  knob.position.set(0, h / 2 + 0.62, 0);
+  const spout = new Mesh(new CylinderGeometry(0.28, 0.5, 2.4, 8), china);
+  spout.position.set(w / 2 + 0.7, 0.3, 0);
+  spout.rotation.z = -0.9;
+  const handle = new Mesh(new TorusGeometry(1.1, 0.25, 6, 12), china);
+  handle.position.set(-w / 2 - 0.5, 0.3, 0);
+  handle.rotation.y = Math.PI / 2;
+  const band = new Mesh(new BoxGeometry(w * 1.02, 0.35, d * 1.02), blue);
+  band.position.set(0, 0.2, 0);
+  for (const m of [lid, knob, spout, handle, band]) {
+    m.castShadow = true;
+    holder.add(m);
+  }
+}
+
+/** Non-colliding table-top scenery just outside the course so the Big House feels big. */
+export function buildScenery(hole: Hole, b: Bounds): Group {
+  const g = new Group();
+  g.name = 'scenery';
+  const cx = (b.minX + b.maxX) / 2;
+  const cz = (b.minZ + b.maxZ) / 2;
+  const hx = (b.maxX - b.minX) / 2 + 5;
+  const hz = (b.maxZ - b.minZ) / 2 + 5;
+  const add = (m: Mesh, x: number, z: number, y = b.minY - 0.5): void => {
+    m.position.set(cx + x, y + (m.userData.h as number) / 2, cz + z);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  };
+  const cyl = (r: number, h: number, c: number, seg = 16): Mesh => {
+    const m = new Mesh(new CylinderGeometry(r, r, h, seg), mat(c));
+    m.userData.h = h;
+    return m;
+  };
+  const box = (w: number, h: number, d: number, c: number, ry = 0): Mesh => {
+    const m = new Mesh(new BoxGeometry(w, h, d), mat(c));
+    m.userData.h = h;
+    m.rotation.y = ry;
+    return m;
+  };
+  const ball = (r: number, c: number): Mesh => {
+    const m = new Mesh(new IcosahedronGeometry(r, 1), mat(c));
+    m.userData.h = r * 2;
+    return m;
+  };
+  switch (hole.theme) {
+    case 'placemat':
+      add(box(1.2, 0.25, 9, 0xc9d1d9, 0.1), -hx - 1.5, 0); // fork and knife
+      add(box(1, 0.25, 10, 0xc9d1d9, -0.05), hx + 1.5, 0);
+      add(cyl(1.3, 3.2, 0xf2f0ea), -hx - 3, -hz + 2); // salt
+      add(cyl(1.3, 3.2, 0x333840), hx + 3.5, -hz + 1); // pepper
+      add(ball(1.4, 0xd9534f), hx + 3, hz - 2); // apple
+      break;
+    case 'cutlery':
+      add(cyl(2.2, 6, 0x9fd3f2, 20), -hx - 3, -6); // glass
+      add(cyl(2.2, 6, 0x9fd3f2, 20), hx + 3, 8);
+      add(cyl(3.5, 0.5, 0xf2f0ea, 24), -hx - 4, 10); // plate
+      add(box(3, 1.4, 3, 0xf2d16b), hx + 4, -9);
+      break;
+    case 'cereal':
+      add(box(3, 7, 1.6, 0xe8a33c, 0.3), -hx - 3, -4);
+      add(box(3, 8, 1.6, 0x3b82c4, -0.2), hx + 3, 4);
+      add(cyl(1.6, 2.5, 0xf2f0ea), hx + 4, -10); // bowl
+      add(box(2.4, 5, 2.4, 0xf2f0ea), -hx - 3.5, 10); // milk carton
+      break;
+    case 'sugar':
+      add(box(2.4, 2.4, 2.4, 0xf7f3ea, 0.3), -hx - 2, 4);
+      add(box(2, 2, 2, 0xf7f3ea, 0.6), hx + 2, -8);
+      add(cyl(1.8, 3.5, 0xd9a441), hx + 3.5, 8); // sugar jar
+      add(box(1, 0.3, 7, 0xc9d1d9, 0.1), -hx - 4, -9); // teaspoon
+      break;
+    case 'fruitbowl':
+      add(ball(1.5, 0xd9534f), -hx - 2, -3);
+      add(ball(1.3, 0xf2c230), hx + 2, 3);
+      add(ball(1.4, 0x8cc152), 2, hz + 1.5);
+      add(box(5, 0.5, 2, 0xf2d16b, 0.2), -2, -hz - 2); // banana-ish
+      break;
+    case 'teapot':
+      add(cyl(1.3, 3, 0xf2f0ea), -hx - 3, 6); // cup
+      add(cyl(1.3, 3, 0xf2f0ea), hx + 3, -4);
+      add(box(1, 0.3, 8, 0xc9d1d9, 0.1), hx + 4.5, 6);
+      break;
+    default:
+      break;
+  }
+  return g;
 }

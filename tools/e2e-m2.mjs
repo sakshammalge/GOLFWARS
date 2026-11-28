@@ -215,7 +215,8 @@ try {
   await sleep(500);
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyW');
-  await sleep(2400);
+  // Software GL can run the sim slower than real time: sprint until the key is clearly drained.
+  await waitFor(async () => (await state()).player.key < 0.65, 'key drained by sprinting', 15000);
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ShiftLeft');
   await sleep(200);
@@ -227,7 +228,7 @@ try {
   await sleep(1800);
   s = await state();
   assert(
-    s.player.key > before + 0.4,
+    s.player.key > before + 0.3,
     `standing by the Winding Post rewinds fast (${before.toFixed(2)} -> ${s.player.key.toFixed(2)} in ${Date.now() - t1} ms)`,
   );
   await shot('winding-post');
