@@ -1,16 +1,6 @@
-import {
-  BoxGeometry,
-  Color,
-  CylinderGeometry,
-  DodecahedronGeometry,
-  Group,
-  IcosahedronGeometry,
-  MathUtils,
-  Mesh,
-  MeshStandardMaterial,
-  type BufferGeometry,
-} from 'three';
+import { Color, Group, MathUtils, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { WINDUP, type WindupStatus } from '@golfwars/shared';
+import { MODEL_BUILDERS, type BuildKit, type Rig } from './windupModels.js';
 
 /** What the model needs to know each frame (all plain numbers, so a remote player can drive it too). */
 export interface WindupPose {
@@ -31,26 +21,20 @@ export interface WindupPose {
   sprinting: boolean;
 }
 
-const BRASS = 0xd9a441;
-const SKIN = 0xf2e3c6;
-const DARK = 0x2a2a33;
-const WOOD = 0x9a6a3a;
-
 /** Seconds a quick "hit the ball" club swing lasts. */
 const SHOT_SWING_SECONDS = 0.35;
 
 /**
- * Placeholder wind-up toy built from Three.js primitives: chunky body, head, small club and a
- * brass key on its back. Procedural animation only: idle bob, run bob + lean, swing, topple and
- * get up, frozen slump. `color` tints the body so players can be told apart.
+ * A procedural wind-up toy: one of four models (`MODEL_BUILDERS`) sharing one rig, so the same
+ * animation code (idle bob, run, swing, topple, frozen slump, spinning brass key) drives all of
+ * them. `color` tints the model's accent part so players can be told apart.
  *
  * Local frame: feet at the origin, facing -z, back (and the key) towards +z, about 1.1 m tall.
  */
 export class WindupModel {
   readonly group = new Group();
   private readonly pivot = new Group();
-  private readonly body: Mesh;
-  private readonly head: Group;
+  private readonly head = new Group();
   private readonly keyGroup = new Group();
   private readonly armL = new Group();
   private readonly armRYaw = new Group();
@@ -58,6 +42,8 @@ export class WindupModel {
   private readonly legL = new Group();
   private readonly legR = new Group();
   private readonly bodyMat: MeshStandardMaterial;
+  private readonly accent: MeshStandardMaterial;
+  private readonly accentDark: MeshStandardMaterial;
   private readonly materials: MeshStandardMaterial[] = [];
   private readonly geometries: BufferGeometry[] = [];
   private t = Math.random() * 10;
@@ -65,79 +51,45 @@ export class WindupModel {
   private shotT = -1;
   private runBlend = 0;
 
-  constructor(color: number) {
-    this.bodyMat = this.mat(color);
-    const skin = this.mat(SKIN);
-    const dark = this.mat(DARK);
-    const brass = this.mat(BRASS, 0.45, 0.15);
-    const wood = this.mat(WOOD);
-    const accent = this.mat(new Color(color).multiplyScalar(0.7).getHex());
-
-    // Torso (the tinted part) with a belly plate.
-    this.body = this.mesh(new BoxGeometry(0.56, 0.5, 0.42), this.bodyMat, 0, 0.55, 0);
-    const belly = this.mesh(new BoxGeometry(0.34, 0.26, 0.04), skin, 0, 0.52, -0.22);
-    const belt = this.mesh(new BoxGeometry(0.58, 0.07, 0.44), accent, 0, 0.34, 0);
-
-    // Head with eyes and a little antenna bolt.
-    this.head = new Group();
-    this.head.position.set(0, 0.95, 0);
-    const skull = this.mesh(new DodecahedronGeometry(0.22, 0), skin, 0, 0, 0);
-    const eyeL = this.mesh(new IcosahedronGeometry(0.045, 0), dark, -0.09, 0.03, -0.19);
-    const eyeR = this.mesh(new IcosahedronGeometry(0.045, 0), dark, 0.09, 0.03, -0.19);
-    const bolt = this.mesh(new CylinderGeometry(0.03, 0.03, 0.1, 6), brass, 0, 0.24, 0);
-    this.head.add(skull, eyeL, eyeR, bolt);
-
-    // Legs hang from the hips, feet are small boxes.
-    for (const [leg, x] of [
-      [this.legL, -0.15],
-      [this.legR, 0.15],
-    ] as const) {
-      leg.position.set(x, 0.3, 0);
-      leg.add(
-        this.mesh(new BoxGeometry(0.15, 0.22, 0.15), accent, 0, -0.1, 0),
-        this.mesh(new BoxGeometry(0.19, 0.08, 0.28), dark, 0, -0.26, -0.04),
-      );
-    }
-
-    // Left arm (empty) and right arm (club): yaw group sweeps, pitch group raises.
-    this.armL.position.set(-0.36, 0.72, 0);
-    this.armL.add(this.mesh(new BoxGeometry(0.12, 0.36, 0.12), skin, 0, -0.16, 0));
-    this.armRYaw.position.set(0.36, 0.72, 0);
-    this.armRYaw.add(this.armRPitch);
-    this.armRPitch.add(
-      this.mesh(new BoxGeometry(0.12, 0.3, 0.12), skin, 0, -0.13, 0),
-      this.mesh(new CylinderGeometry(0.03, 0.03, 0.5, 6), wood, 0, -0.42, 0),
-      this.mesh(new BoxGeometry(0.1, 0.2, 0.2), wood, 0, -0.72, 0),
-    );
-
-    // The wind-up key on the back: stem plus two flat wings, spinning around z.
-    this.keyGroup.position.set(0, 0.58, 0.3);
-    this.keyGroup.add(
-      this.mesh(new CylinderGeometry(0.04, 0.04, 0.16, 6), brass, 0, 0, 0.04, Math.PI / 2),
-      this.mesh(new BoxGeometry(0.4, 0.14, 0.04), brass, 0, 0, 0.14),
-      this.mesh(new BoxGeometry(0.14, 0.4, 0.04), brass, 0, 0, 0.1),
-    );
-
-    this.pivot.add(
-      this.body,
-      belly,
-      belt,
-      this.head,
-      this.legL,
-      this.legR,
-      this.armL,
-      this.armRYaw,
-      this.keyGroup,
-    );
+  constructor(color: number, model = 0) {
+    this.accent = this.mat(color);
+    this.accentDark = this.mat(new Color(color).multiplyScalar(0.7).getHex());
+    const kit: BuildKit = {
+      mat: (c, r, m) => this.mat(c, r, m),
+      mesh: (g, m, x, y, z, rx, ry, rz) => this.mesh(g, m, x, y, z, rx, ry, rz),
+      accent: this.accent,
+      accentDark: this.accentDark,
+    };
+    const rig: Rig = {
+      pivot: this.pivot,
+      head: this.head,
+      armL: this.armL,
+      armRYaw: this.armRYaw,
+      armRPitch: this.armRPitch,
+      legL: this.legL,
+      legR: this.legR,
+      keyGroup: this.keyGroup,
+    };
+    const build = MODEL_BUILDERS[model] ?? MODEL_BUILDERS[0]!;
+    this.bodyMat = build(kit, rig);
     this.group.add(this.pivot);
     this.group.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = true;
     });
   }
 
+  /** Triangles in this model (all models stay under 5000). */
+  get triangleCount(): number {
+    let n = 0;
+    for (const g of this.geometries)
+      n += (g.index ? g.index.count : g.attributes.position!.count) / 3;
+    return n;
+  }
+
   /** Re-tints the body (player colour). */
   setColor(color: number): void {
-    this.bodyMat.color.setHex(color);
+    this.accent.color.setHex(color);
+    this.accentDark.color.setHex(new Color(color).multiplyScalar(0.7).getHex());
   }
 
   /** Plays the quick club swing used when hitting the ball. */
@@ -253,11 +205,13 @@ export class WindupModel {
     y: number,
     z: number,
     rotX = 0,
+    rotY = 0,
+    rotZ = 0,
   ): Mesh {
     this.geometries.push(geo);
     const m = new Mesh(geo, material);
     m.position.set(x, y, z);
-    m.rotation.x = rotX;
+    m.rotation.set(rotX, rotY, rotZ);
     return m;
   }
 }
