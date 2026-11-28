@@ -1,7 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  PRACTICE_HOLES,
   KITCHEN_TABLE,
+  COURSES,
+  getCourse,
+  isCourseId,
   resolveSize,
   type Hole,
   type Piece,
@@ -36,7 +40,7 @@ const base: HoleInput = {
 
 describe('hole schema', () => {
   it('accepts all bundled kitchen table holes', () => {
-    expect(KITCHEN_TABLE.map((h) => h.par)).toEqual([2, 3, 3]);
+    expect(PRACTICE_HOLES.map((h) => h.par)).toEqual([2, 3, 3]);
   });
 
   it('applies defaults', () => {
@@ -62,7 +66,7 @@ describe('hole schema', () => {
 
 describe('geometry validation', () => {
   it('passes the bundled holes', () => {
-    for (const h of KITCHEN_TABLE) expect(validateHoleGeometry(h)).toEqual([]);
+    for (const h of PRACTICE_HOLES) expect(validateHoleGeometry(h)).toEqual([]);
   });
 
   it('flags a tee floating over nothing and a cup mismatch', () => {
@@ -80,9 +84,9 @@ describe('loadHoleIntoWorld', () => {
 
   it('records winding posts (holes 2 and 3 have one) as solid colliders', () => {
     expect(
-      KITCHEN_TABLE.map((h) => h.pieces.filter((p) => p.type === 'windingPost').length),
+      PRACTICE_HOLES.map((h) => h.pieces.filter((p) => p.type === 'windingPost').length),
     ).toEqual([0, 1, 1]);
-    for (const hole of KITCHEN_TABLE) {
+    for (const hole of PRACTICE_HOLES) {
       const world = new RAPIER.World({ x: 0, y: -10, z: 0 });
       const loaded = loadHoleIntoWorld(world, hole, opts);
       expect(loaded.windingPosts).toHaveLength(
@@ -93,7 +97,7 @@ describe('loadHoleIntoWorld', () => {
   });
 
   it('creates colliders for every piece and a cup sensor', () => {
-    for (const hole of KITCHEN_TABLE) {
+    for (const hole of PRACTICE_HOLES) {
       const world = new RAPIER.World({ x: 0, y: -10, z: 0 });
       const loaded = loadHoleIntoWorld(world, hole, opts);
       expect(world.colliders.len()).toBeGreaterThanOrEqual(hole.pieces.length);
@@ -148,7 +152,7 @@ function reachableFromTee(hole: Hole): (x: number, z: number) => boolean {
 
 describe('gadget crates', () => {
   it('every hole has 2-3 crates, each resting on a floor and reachable on foot from the tee', () => {
-    for (const hole of KITCHEN_TABLE) {
+    for (const hole of PRACTICE_HOLES) {
       const crates = hole.pieces.filter((p) => p.type === 'crate');
       expect(crates.length).toBeGreaterThanOrEqual(2);
       expect(crates.length).toBeLessThanOrEqual(3);
@@ -161,7 +165,7 @@ describe('gadget crates', () => {
   });
 
   it('crates have no collider and are listed by the loader in hole order', () => {
-    const hole = KITCHEN_TABLE[1]!;
+    const hole = PRACTICE_HOLES[1]!;
     const world = new RAPIER.World({ x: 0, y: -20, z: 0 });
     const loaded = loadHoleIntoWorld(world, hole, opts);
     const expected = hole.pieces.filter((p) => p.type === 'crate').map((p) => p.position);
@@ -188,5 +192,30 @@ describe('gadget crates', () => {
       ],
     };
     expect(() => parseHole(many as HoleInput)).toThrow(/at most 8 crates/);
+  });
+});
+
+describe('Kitchen Table course', () => {
+  it('has six validated holes with pars, 1-3 crates, a route and one live hazard (except the opener)', () => {
+    expect(KITCHEN_TABLE).toHaveLength(6);
+    for (const [i, hole] of KITCHEN_TABLE.entries()) {
+      expect(validateHoleGeometry(hole), hole.id).toEqual([]);
+      const crates = hole.pieces.filter((p) => p.type === 'crate').length;
+      expect(crates, hole.id).toBeGreaterThanOrEqual(1);
+      expect(crates, hole.id).toBeLessThanOrEqual(3);
+      expect(hole.route?.length ?? 0, hole.id).toBeGreaterThan(1);
+      expect(hole.theme, hole.id).toBeTruthy();
+      expect(hole.hazards.length, hole.id).toBe(i === 0 ? 0 : 1);
+    }
+  });
+
+  it('covers every hazard kind and is registered next to the practice course', () => {
+    const kinds = new Set(KITCHEN_TABLE.flatMap((h) => h.hazards.map((z) => z.kind)));
+    expect([...kinds].sort()).toEqual(['gust', 'popper', 'roller', 'slider', 'tilter']);
+    expect(isCourseId('kitchen')).toBe(true);
+    expect(isCourseId('practice')).toBe(true);
+    expect(isCourseId('nope')).toBe(false);
+    expect(getCourse('practice').holes).toHaveLength(3);
+    expect(COURSES.map((c) => c.id)).toEqual(['kitchen', 'practice']);
   });
 });

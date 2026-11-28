@@ -8,14 +8,19 @@ const DEG = Math.PI / 180;
 /** Orientation of a piece: yaw about +Y, then (ramps only) pitch so local +z rises. */
 export function pieceQuaternion(p: Piece): Quat {
   const hy = (p.rotation * DEG) / 2;
-  const qy: Quat = [0, Math.sin(hy), 0, Math.cos(hy)];
-  if (p.type !== 'ramp') return qy;
-  const hp = (-(p.slope ?? DEFAULT_SLOPE_DEG) * DEG) / 2; // rotating about X by -slope lifts +z
-  const qx: Quat = [Math.sin(hp), 0, 0, Math.cos(hp)];
-  return mulQuat(qy, qx);
+  let q: Quat = [0, Math.sin(hy), 0, Math.cos(hy)];
+  if (p.type === 'ramp') {
+    const hp = (-(p.slope ?? DEFAULT_SLOPE_DEG) * DEG) / 2; // rotating about X by -slope lifts +z
+    q = mulQuat(q, [Math.sin(hp), 0, 0, Math.cos(hp)]);
+  }
+  if (p.bank) {
+    const hb = (p.bank * DEG) / 2; // roll about local z: positive lifts the local +x side
+    q = mulQuat(q, [0, 0, Math.sin(hb), Math.cos(hb)]);
+  }
+  return q;
 }
 
-function mulQuat(a: Quat, b: Quat): Quat {
+export function mulQuat(a: Quat, b: Quat): Quat {
   return [
     a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
     a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -74,6 +79,24 @@ export function holeBounds(hole: Hole): Bounds {
     minY: Infinity,
     maxY: -Infinity,
   };
+  const extend = (x: number, y: number, z: number): void => {
+    b.minX = Math.min(b.minX, x);
+    b.maxX = Math.max(b.maxX, x);
+    b.minY = Math.min(b.minY, y);
+    b.maxY = Math.max(b.maxY, y);
+    b.minZ = Math.min(b.minZ, z);
+    b.maxZ = Math.max(b.maxZ, z);
+  };
+  for (const hz of hole.hazards ?? []) {
+    if (hz.kind === 'tilter' || hz.kind === 'slider') {
+      const r = Math.hypot(hz.size[0], hz.size[2]) / 2;
+      const t = hz.kind === 'slider' ? hz.travel : [0, 0, 0];
+      for (const s of [-0.5, 0.5])
+        extend(hz.position[0] + t[0]! * s, hz.position[1] + t[1]! * s, hz.position[2] + t[2]! * s);
+      extend(hz.position[0] - r, hz.position[1], hz.position[2] - r);
+      extend(hz.position[0] + r, hz.position[1], hz.position[2] + r);
+    }
+  }
   for (const p of hole.pieces) {
     if (p.type === 'crate') continue; // pickups never extend the playable area
     const [w, h, d] = resolveSize(p);
@@ -117,6 +140,7 @@ export function floorTopAt(hole: Hole, x: number, z: number): number | null {
   let best: number | null = null;
   for (const p of hole.pieces) {
     if (p.type !== 'floor' && p.type !== 'cup') continue;
+    if (p.bank) continue; // banked pieces are not flat enough to stand a tee, cup or crate on
     const [w, h, d] = resolveSize(p);
     const yaw = p.rotation * DEG;
     const dx = x - p.position[0];

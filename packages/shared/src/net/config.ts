@@ -75,3 +75,16 @@ export const PLAYER_COLORS = [
 ] as const;
 
 export const NICKNAME_MAX = 16;
+
+/** The four Windup models a player can pick in the lobby (duplicates allowed); index = wire id. */
+export const WINDUP_MODELS = [
+  { id: 'sprocket', name: 'Sprocket', blurb: 'Tin robot with a dented visor' },
+  { id: 'marmalade', name: 'Marmalade', blurb: 'Wooden duck on wheels' },
+  { id: 'fizz', name: 'Captain Fizz', blurb: 'Bottle-cap soldier' },
+  { id: 'pip', name: 'Pip', blurb: 'Clockwork mouse in a tiny cap' },
+] as const;
+export type WindupModelId = (typeof WINDUP_MODELS)[number]['id'];
+
+export function isWindupModelIndex(i: unknown): i is number {
+  return typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < WINDUP_MODELS.length;
+}

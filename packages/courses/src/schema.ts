@@ -43,9 +43,102 @@ export const pieceSchema = z.object({
   surface: z.enum(SURFACES).optional(),
   /** Ramps only: incline in degrees (default 12). */
   slope: finite.refine((n) => n > 0 && n < 45, 'slope must be in (0, 45) degrees').optional(),
+  /**
+   * Banked curve support: roll in degrees around the piece's local z axis (its length), after yaw
+   * and slope. Positive lifts the local +x side (a negative bank lifts -x). Floors, walls and ramps.
+   */
+  bank: finite.refine((n) => Math.abs(n) < 45, 'bank must be within +-45 degrees').optional(),
+  /** Visual only: 0xRRGGBB tint for the mesh (the physics ignores it). */
+  color: z.number().int().min(0).max(0xffffff).optional(),
+  /** Visual only: name of a decoration style the client knows (spoon, fork, box, ...). */
+  look: z.string().max(24).optional(),
 });
 export type PieceInput = z.input<typeof pieceSchema>;
 export type Piece = z.output<typeof pieceSchema>;
+
+const period = finite.refine((n) => n >= 0.5 && n <= 60, 'periodSeconds must be 0.5..60');
+const hazardBase = {
+  id: z.string().min(1).max(24),
+  /** Phase offset as a fraction of a period (0..1). */
+  phase: finite.default(0),
+  color: z.number().int().min(0).max(0xffffff).optional(),
+  look: z.string().max(24).optional(),
+};
+
+/**
+ * Live hazards: moving or timed things driven ONLY by the server tick (`hazards.ts`), so the server
+ * and every client agree without sending anything. Kinematic ones (tilter, slider, roller) exist
+ * in the ball's world only; Windups walk through them (a tilter is a flat, static plank for
+ * Windups, so a ball resting on it can still be reached). Zone ones (popper, gust) only act on balls.
+ */
+export const hazardSchema = z.discriminatedUnion('kind', [
+  /** A plank that tilts like a seesaw: angle = amplitudeDeg * sin(2 pi t / period) about `axis`. */
+  z.object({
+    ...hazardBase,
+    kind: z.literal('tilter'),
+    position: vec3,
+    rotation: finite.default(0),
+    size: size3,
+    axis: z.enum(['x', 'z']).default('x'),
+    amplitudeDeg: finite.refine((n) => n > 0 && n <= 30, 'amplitude must be in (0, 30]'),
+    periodSeconds: period,
+    surface: z.enum(SURFACES).default('wood'),
+  }),
+  /** A box that slides back and forth: offset = travel / 2 * sin(2 pi t / period). */
+  z.object({
+    ...hazardBase,
+    kind: z.literal('slider'),
+    position: vec3,
+    rotation: finite.default(0),
+    size: size3,
+    travel: vec3,
+    periodSeconds: period,
+    surface: z.enum(SURFACES).default('wood'),
+  }),
+  /** A ball that rolls along a path and knocks balls out of the way. */
+  z.object({
+    ...hazardBase,
+    kind: z.literal('roller'),
+    radius: finite.refine((n) => n > 0.1 && n < 2, 'radius must be in (0.1, 2)'),
+    path: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('circle'), center: vec3, radius: finite }),
+      z.object({ type: z.literal('line'), a: vec3, b: vec3 }),
+    ]),
+    periodSeconds: period,
+    /** Roll the other way round the circle / start from the other end. */
+    reverse: z.boolean().default(false),
+  }),
+  /** Toaster: every period, balls inside the footprint are popped upward. */
+  z.object({
+    ...hazardBase,
+    kind: z.literal('popper'),
+    position: vec3,
+    rotation: finite.default(0),
+    /** Footprint [width, depth] of the slots (the toaster body is drawn around it). */
+    footprint: z.tuple([finite, finite]),
+    periodSeconds: period,
+    popSpeed: finite.default(7),
+    /** Warning shown this long before each pop (s). */
+    warnSeconds: finite.default(1),
+  }),
+  /** Steam vent: for `activeSeconds` of every period, balls in the zone are pushed along `dir`. */
+  z.object({
+    ...hazardBase,
+    kind: z.literal('gust'),
+    position: vec3,
+    rotation: finite.default(0),
+    footprint: z.tuple([finite, finite]),
+    /** Horizontal push direction (x, z), need not be normalised. */
+    dir: z.tuple([finite, finite]),
+    /** Ball acceleration while active (m/s^2). */
+    accel: finite.default(14),
+    periodSeconds: period,
+    activeSeconds: finite.default(1.5),
+    warnSeconds: finite.default(1),
+  }),
+]);
+export type Hazard = z.output<typeof hazardSchema>;
+export type HazardInput = z.input<typeof hazardSchema>;
 
 export const holeSchema = z
   .object({
@@ -58,6 +151,15 @@ export const holeSchema = z
     startYaw: finite.optional(),
     pieces: z.array(pieceSchema).min(1),
     cup: z.object({ position: vec3 }),
+    /** Live hazards (see `hazardSchema`). */
+    hazards: z.array(hazardSchema).max(4).default([]),
+    /**
+     * Author-supplied walking route [x, z] from the tee to the cup (the Windup follows it in the CI
+     * walkability test). Pieces of floor along it must be continuous.
+     */
+    route: z.array(z.tuple([finite, finite])).optional(),
+    /** Visual theme hint for the client (sky/props): free text, e.g. "placemat". */
+    theme: z.string().max(24).optional(),
   })
   .superRefine((hole, ctx) => {
     const cups = hole.pieces.filter((p) => p.type === 'cup');

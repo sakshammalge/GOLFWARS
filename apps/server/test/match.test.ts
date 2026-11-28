@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { matchMaker } from '@colyseus/core';
 import { MATCH, MessageType, NO_INPUT, STEP_DT, type Snapshot } from '@golfwars/shared';
-import { KITCHEN_TABLE } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE } from '@golfwars/courses';
 import { createGameServer, type GameServer } from '../src/server.js';
 import type { GolfRoom } from '../src/GolfRoom.js';
 import { TestClient, sleep, waitFor } from './helpers.js';
@@ -11,6 +11,7 @@ let url: string;
 
 beforeAll(async () => {
   server = createGameServer({
+    holes: KITCHEN_TABLE,
     match: { ...MATCH, introSeconds: 0.2, holeEndSeconds: 0.4, holeTimeSeconds: 60 },
     reconnectSeconds: 2,
   });
@@ -68,7 +69,7 @@ describe('match over the network (T3.4a)', () => {
     await waitFor(() => a.me.strokes === 1, 'server stroke count');
     expect(b.state.players.get(a.sessionId).strokes).toBe(1);
     expect(b.me.strokes).toBe(0);
-    expect(a.events).toContainEqual({ k: 'shot', p: slot });
+    expect(a.events).toContainEqual(expect.objectContaining({ k: 'shot', p: slot }));
 
     const moved = (c: TestClient): boolean => {
       const p = c.ballPos(slot);

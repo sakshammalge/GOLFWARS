@@ -9,8 +9,11 @@ import {
   Quaternion,
   RingGeometry,
 } from 'three';
-import { KITCHEN_TABLE, type Hole } from '@golfwars/courses';
+import { type Hole } from '@golfwars/courses';
 import {
+  GadgetEffects,
+  GadgetInventory,
+  GADGET_INFO,
   GolfSim,
   NO_INPUT,
   PHYSICS,
@@ -36,26 +39,48 @@ import {
   type Vec3,
 } from '@golfwars/shared';
 import { AimPreview } from './aimPreview.js';
-import { buildHoleMeshes } from './courseMeshes.js';
+import { audio } from './audio/audio.js';
+import { GadgetFx } from './gadgetFx.js';
+import { animateCrate } from './gadgetMeshes.js';
+import { settings } from './settings.js';
+import { TUTORIAL_STEPS, TutorialProgress } from './tutorial.js';
+import type { PauseMenu } from './ui/pauseMenu.js';
+import type { SettingsPanel } from './ui/settingsPanel.js';
+import { h } from './ui/dom.js';
+import { buildHoleMeshes, buildScenery, type HoleGroup } from './courseMeshes.js';
 import { Hud } from './hud.js';
 import type { Stage } from './scene.js';
 import { ShotControls } from './shotControls.js';
 import { WindupModel } from './windupModel.js';
 
-const TABLE_COLOR = 0x6f8fb5;
+const TABLE_COLOR = 0x7b5a3c;
 const PLAYER_COLOR = 0x3d7bff;
 const DUMMY_COLORS = [0xf2a33a, 0xa65fd6];
-/** Practice dummies standing on hole 1 (feet positions), see T2.3. */
+/** Practice dummies standing on hole 1 of the practice course (feet positions), see T2.3. */
 const DUMMY_SPOTS: [number, number, number][] = [
   [-0.6, 0, 2.6],
   [0.7, 0, 0.9],
 ];
+/** The tutorial's dummy and where the Windup starts (a few metres from the ball). */
+const TUTORIAL_DUMMY: [number, number, number] = [-1.4, 0, -2.2];
+const TUTORIAL_START: [number, number, number] = [2, 0, 10.2 - 0.9];
 const RING_COLOR_READY = 0x7ddc6b;
 const RING_COLOR_FAR = 0xffffff;
 /** The camera looks at this height above the Windup's feet. */
 const CAMERA_HEIGHT = 0.6;
 const INTRO_SECONDS = 2.4;
 const HOLE_END_SECONDS = 3;
+
+export interface GameOptions {
+  holes: Hole[];
+  courseName: string;
+  /** The "How to play" hole: on-screen prompts, a dummy, a crate and a gadget. */
+  tutorial?: boolean;
+  pause: PauseMenu;
+  settingsPanel: SettingsPanel;
+  /** Back to the title screen. */
+  onExit(): void;
+}
 
 /** A Windup plus its mesh, with the last two physics positions for smooth rendering. */
 class Actor {
@@ -67,8 +92,9 @@ class Actor {
     readonly windup: Windup,
     color: number,
     scene: Group,
+    model = 0,
   ) {
-    this.model = new WindupModel(color);
+    this.model = new WindupModel(color, model);
     scene.add(this.model.group);
     this.prev = this.cur = windup.position();
   }
@@ -142,33 +168,97 @@ export class Game {
   private nextId = 1;
   private swingQueued = false;
   private sprintingNow = false;
-  private courseGroup: Group | null = null;
+  private courseGroup: HoleGroup | null = null;
   private sim!: GolfSim;
   private scratch!: GolfSim;
   private hole!: Hole;
-  private round: RoundState = createRound(KITCHEN_TABLE);
+  private round: RoundState;
+  private readonly holes: Hole[];
+  private readonly tutorial: TutorialProgress | null;
+  private readonly fx = new GadgetFx();
+  private inventory!: GadgetInventory;
+  private effects!: GadgetEffects;
+  private usedGadget = false;
+  private gadgetQueued = false;
+  private paused = false;
+  private tutorialBox: HTMLElement | null = null;
+  private crates: import('three').Group[] = [];
+  private scenery: Group | null = null;
+  private fpsAcc = 0;
+  private fpsFrames = 0;
+  private lastKey = 1;
+  private ratchetT = 0;
+  private lastBallVel: Vec3 = [0, 0, 0];
   /** Seconds until the current banner phase ends (intro / hole-end). */
   private phaseTimer = 0;
   private acc = 0;
   private prevPos: Vec3 = [0, 0, 0];
   private curPos: Vec3 = [0, 0, 0];
 
-  constructor(private readonly stage: Stage) {
+  constructor(
+    private readonly stage: Stage,
+    private readonly opts: GameOptions,
+  ) {
+    this.holes = opts.holes;
+    this.round = createRound(opts.holes);
+    this.tutorial = opts.tutorial ? new TutorialProgress() : null;
     this.ballMesh.castShadow = true;
     this.table.receiveShadow = true;
     this.ring.rotation.x = -Math.PI / 2;
-    this.stage.scene.add(this.ballMesh, this.aim.object, this.table, this.actorsGroup, this.ring);
+    this.stage.scene.add(
+      this.ballMesh,
+      this.aim.object,
+      this.table,
+      this.actorsGroup,
+      this.ring,
+      this.fx.group,
+    );
     this.stage.rig.onRightClick = () => (this.swingQueued = true);
     window.addEventListener('keydown', (e) => {
+      if (this.paused) return;
       if (e.code === 'KeyF' && !e.repeat) this.swingQueued = true;
+      if (e.code === 'KeyQ' && !e.repeat && !(e.target instanceof HTMLInputElement))
+        this.gadgetQueued = true;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || e.repeat || this.opts.settingsPanel.visible) return;
+      if (this.controls.charging) return; // Esc first cancels a charge, it does not open the menu
+      if (this.paused) this.resume();
+      else this.pauseGame();
     });
     this.controls = new ShotControls(stage.renderer.domElement, stage.keys, {
       onShoot: (power, aimOffset) => this.shoot(power, aimOffset),
     });
   }
 
+  private pauseGame(): void {
+    this.paused = true;
+    this.controls.setEnabled(false);
+    this.opts.pause.show({
+      resume: () => this.resume(),
+      settings: () => this.opts.settingsPanel.show(() => this.opts.pause.show(this.pauseActions())),
+      leave: () => this.opts.onExit(),
+      note: 'Solo play is paused.',
+    });
+  }
+
+  private pauseActions() {
+    return {
+      resume: () => this.resume(),
+      settings: () => this.opts.settingsPanel.show(() => this.opts.pause.show(this.pauseActions())),
+      leave: () => this.opts.onExit(),
+      note: 'Solo play is paused.',
+    };
+  }
+
+  private resume(): void {
+    this.paused = false;
+    this.opts.pause.hide();
+  }
+
   async start(): Promise<void> {
     await initPhysics();
+    audio.setTrack('hole');
     this.enterHole();
     // Dev builds only (stripped from production): `?cheats` exposes a test hook on `window`.
     // Written inline (not as a method) so the whole block is dead-code-eliminated in production.
@@ -203,6 +293,17 @@ export class Game {
         }),
         /** Orbits the camera by the given yaw / pitch offsets (radians). */
         orbitCamera: (dYaw: number, dPitch = 0) => this.stage.rig.orbit(dYaw, dPitch),
+        /** Tutorial test hooks: put the Windup / the ball somewhere on the floor. */
+        tp: (x: number, z: number) => {
+          this.player.windup.setPosition([x, 0, z]);
+          this.player.snap();
+        },
+        ballAt: (x: number, z: number) => this.sim.teleport([x, 0.152, z]),
+        tutorial: () => ({
+          step: this.tutorial?.step?.id ?? null,
+          index: this.tutorial?.index ?? -1,
+          finished: this.tutorial?.finished ?? false,
+        }),
         /** Turns the camera (and so the aim) to look at a world point from the Windup. */
         aimCameraAt: (x: number, z: number) => {
           const p = this.player.windup.position();
@@ -210,12 +311,11 @@ export class Game {
         },
       };
     }
-    this.stage.start((dt) => this.frame(dt));
   }
 
   /** Loads the round's current hole and shows its intro banner. */
   private enterHole(): void {
-    this.hole = KITCHEN_TABLE[this.round.index]!;
+    this.hole = this.holes[this.round.index]!;
     this.player?.dispose(this.actorsGroup);
     for (const d of this.dummies) d.dispose(this.actorsGroup);
     this.dummies = [];
@@ -225,8 +325,16 @@ export class Game {
     this.scratch = new GolfSim(this.hole);
 
     if (this.courseGroup) this.stage.scene.remove(this.courseGroup);
-    this.courseGroup = buildHoleMeshes(this.hole);
+    this.courseGroup = buildHoleMeshes(this.hole, { crates: !!this.tutorial });
+    this.crates = this.courseGroup.crates;
     this.stage.scene.add(this.courseGroup);
+    if (this.scenery) this.stage.scene.remove(this.scenery);
+    this.scenery = buildScenery(this.hole, this.sim.loaded.bounds);
+    this.stage.scene.add(this.scenery);
+    this.inventory = new GadgetInventory(this.sim.loaded.crates, () => 0.6); // 0.6 = the Desk Fan
+    this.effects = new GadgetEffects(this.sim.world);
+    this.usedGadget = false;
+    this.gadgetQueued = false;
 
     const b = this.sim.loaded.bounds;
     this.table.position.set((b.minX + b.maxX) / 2, b.minY - 0.5 - 0.01, (b.minZ + b.maxZ) / 2);
@@ -250,20 +358,34 @@ export class Game {
     this.swingQueued = false;
     const [px, py, pz] = this.player.cur;
     this.stage.rig.snapTo(px, py + CAMERA_HEIGHT, pz);
-    this.phaseTimer = INTRO_SECONDS;
-    this.hud.setBanner(
-      holeIntroText(this.round),
-      `Hole ${this.round.index + 1} of ${this.round.holes.length}`,
-    );
+    if (this.tutorial) {
+      // The tee is right behind a wall: look down steeply so the Windup and ball stay in view.
+      this.stage.rig.pitch = (66 * Math.PI) / 180;
+      this.stage.rig.distance = 8;
+    }
+    this.phaseTimer = this.tutorial ? 0.5 : INTRO_SECONDS;
+    if (!this.tutorial) {
+      this.hud.setBanner(
+        holeIntroText(this.round),
+        `Hole ${this.round.index + 1} of ${this.round.holes.length}`,
+      );
+      audio.play('holeStart');
+    }
     this.updateHud();
   }
 
   /** The player (beside the ball, facing the aim direction) and, on hole 1, the practice dummies. */
   private spawnActors(): void {
     const win = new Windup(this.nextId++, this.sim.world, this.sim.loaded, [0, 0, 0]);
-    win.respawnNear(this.sim.position(), this.stage.rig.yaw);
-    this.player = new Actor(win, PLAYER_COLOR, this.actorsGroup);
-    if (this.round.index !== 0) return;
+    if (this.tutorial) win.setPosition(TUTORIAL_START);
+    else win.respawnNear(this.sim.position(), this.stage.rig.yaw);
+    this.player = new Actor(win, PLAYER_COLOR, this.actorsGroup, savedModel());
+    if (this.tutorial) {
+      const d = new Windup(this.nextId++, this.sim.world, this.sim.loaded, TUTORIAL_DUMMY, 0);
+      this.dummies.push(new Actor(d, DUMMY_COLORS[0]!, this.actorsGroup, 1));
+      return;
+    }
+    if (this.round.index !== 0 || this.holes[0]?.theme) return;
     DUMMY_SPOTS.forEach((spot, i) => {
       const d = new Windup(this.nextId++, this.sim.world, this.sim.loaded, spot, 0);
       this.dummies.push(new Actor(d, DUMMY_COLORS[i % DUMMY_COLORS.length]!, this.actorsGroup));
@@ -281,6 +403,8 @@ export class Game {
       this.sim.shoot(this.shootYaw(aimOffset), power)
     ) {
       this.player.model.playShot();
+      audio.play('swing', { power });
+      audio.play('hit', { power });
       this.round = recordStroke(this.round);
       this.controls.resetAim();
       this.updateHud();
@@ -301,16 +425,25 @@ export class Game {
 
   private updateHud(): void {
     const h = currentHole(this.round);
-    this.hud.setStrokes(
-      `Hole ${this.round.index + 1}: ${h.name}  |  Strokes ${this.round.strokes}  |  Par ${h.par}`,
-    );
+    this.hud.setInfo({
+      hole: this.round.index + 1,
+      holes: this.round.holes.length,
+      name: h.name,
+      par: h.par,
+      strokes: this.round.strokes,
+    });
   }
 
   private onHoled(): void {
     this.round = recordHoled(this.round);
     const result = this.round.results.at(-1)!;
-    this.hud.setBanner(holeEndText(result), `${this.hole.name} complete`);
-    this.phaseTimer = HOLE_END_SECONDS;
+    audio.play('cup');
+    this.stage.rig.shake(0.3);
+    if (!this.tutorial) {
+      this.hud.setBanner(holeEndText(result), `${this.hole.name} complete`);
+      audio.play('holeEnd');
+    }
+    this.phaseTimer = this.tutorial ? 0.8 : HOLE_END_SECONDS;
     this.updateHud();
   }
 
@@ -323,11 +456,14 @@ export class Game {
     if (phase === 'hole-intro') {
       this.round = beginPlay(this.round);
       this.hud.setBanner(null);
+      if (this.tutorial) this.renderTutorialBox();
+    } else if (this.tutorial) {
+      this.phaseTimer = Infinity; // the lesson ends on its own "You're ready" card
     } else {
       this.round = advance(this.round);
       if (this.round.phase === 'finished') {
         this.hud.setBanner(null);
-        this.hud.showScorecard(scorecard(this.round), () => this.playAgain());
+        this.hud.showScorecard(scorecard(this.round), () => this.playAgain(), this.opts.courseName);
       } else {
         this.enterHole();
       }
@@ -349,12 +485,13 @@ export class Game {
       moveZ: k.axis('KeyS', 'KeyW'),
       cameraYaw: this.stage.rig.yaw,
       sprint: k.isDown('ShiftLeft') || k.isDown('ShiftRight'),
-      gadget: false,
+      gadget: this.gadgetQueued,
       jump: k.isDown('Space'),
       swing: this.swingQueued,
       aimYaw: this.controls.charging ? this.shootYaw(this.controls.aimOffset) : null,
     };
     this.swingQueued = false;
+    this.gadgetQueued = false;
     return input;
   }
 
@@ -368,19 +505,55 @@ export class Game {
     this.sprintingNow = input.sprint && (input.moveX !== 0 || input.moveZ !== 0);
     const ev = this.player.windup.step(input);
     for (const d of this.dummies) d.windup.step();
-    resolveBonks(actors.map((a) => a.windup));
+    const hits = resolveBonks(actors.map((a) => a.windup));
+    if (hits.length > 0) {
+      audio.play('bonk');
+      this.stage.rig.shake(0.25);
+    }
+    if (this.round.phase === 'playing') this.gadgetTick(input.gadget);
     for (const a of actors) a.end();
     if (ev.fell) this.respawnPlayer();
 
+    this.effects.step(this.sim.tick, new Map([[0, this.sim.ballRef]]), []);
     const sev = this.sim.step();
     this.curPos = this.sim.position();
     if (sev.outOfBounds) {
       this.round = recordPenalty(this.round, PHYSICS.outOfBoundsPenalty);
       this.prevPos = this.curPos;
       this.hud.showToast('Out of bounds! +1 stroke');
+      audio.play('oob');
       this.updateHud();
     }
-    if (sev.holed) this.onHoled();
+    if (sev.holed) {
+      if (this.tutorial && this.tutorial.step?.id !== 'sink') {
+        // A lucky early hole-out: put the ball back so the lesson can go on.
+        this.sim.teleport([0, 0.152, 3]);
+        this.hud.showToast('Nice shot! The ball was put back so you can finish the lesson.');
+      } else this.onHoled();
+    }
+  }
+
+  /** Crates and the one-slot gadget (the tutorial and any crate on an offline hole). */
+  private gadgetTick(use: boolean): void {
+    const w = this.player.windup;
+    const got = this.inventory.pickup(0, w.position(), this.sim.tick);
+    if (got) {
+      audio.play('pickup');
+      this.hud.showToast(`${GADGET_INFO[got].name}! Press Q to use it`);
+    }
+    if (use && !w.key.frozen && w.status !== 'topple') {
+      const g = this.inventory.take(0, this.sim.tick);
+      if (g) {
+        this.usedGadget = true;
+        this.effects.activate(
+          g,
+          { slot: 0, feet: w.position(), yaw: w.yaw },
+          this.sim.tick,
+          new Map([[0, this.sim.ballRef]]),
+        );
+        audio.play(g);
+      }
+    }
   }
 
   /** The Windup fell off the table: back beside its ball, no penalty. */
@@ -390,7 +563,8 @@ export class Game {
     this.hud.showToast('Fell off the table! Back to your ball (no penalty)');
   }
 
-  private frame(dt: number): void {
+  frame(dt: number): void {
+    if (this.paused) return;
     this.acc += dt;
     while (this.acc >= STEP_DT) {
       this.tick();
@@ -440,6 +614,7 @@ export class Game {
       this.aim.hide();
     }
 
+    this.extras(dt, [x, y, z], w);
     const p = this.sim.position();
     const v = this.sim.velocity();
     const wp = w.position();
@@ -451,7 +626,151 @@ export class Game {
     );
   }
 
+  /** Crates, gadget effects, sounds, FPS counter and the tutorial prompts. */
+  private extras(dt: number, ball: Vec3, w: Windup): void {
+    const now = performance.now() / 1000;
+    const mask = this.inventory.crateMask(this.sim.tick);
+    this.crates.forEach((c, i) => {
+      c.visible = (mask & (1 << i)) !== 0;
+      if (c.visible) animateCrate(c, this.sim.loaded.crates[i]?.[1] ?? 0.3, now, i * 1.7);
+    });
+    this.hud.setGadget(this.inventory.heldBy(0));
+    const v = this.sim.velocity();
+    this.fx.update({
+      effects: this.effects.net(),
+      players: [
+        {
+          slot: 0,
+          windup: {
+            pos: w.position(),
+            yaw: w.yaw,
+            status: w.status,
+            immune: false,
+            anim: 0,
+            key: w.key.key,
+            speed: 0,
+          },
+          ball: { pos: ball, vel: v, phase: this.sim.state },
+        },
+      ],
+      renderTick: this.sim.tick,
+      time: now,
+      dt,
+    });
+
+    // Sounds: ball roll and bounces, key ratchet while rewinding, freeze.
+    const speed = Math.hypot(v[0], v[2]);
+    audio.setRoll(this.sim.state === 'moving' && this.sim.surface ? speed : 0);
+    const dv = Math.hypot(
+      v[0] - this.lastBallVel[0],
+      v[1] - this.lastBallVel[1],
+      v[2] - this.lastBallVel[2],
+    );
+    if (dv > 2.5 && this.sim.state === 'moving')
+      audio.play('bounce', { power: Math.min(1, dv / 10) });
+    this.lastBallVel = v;
+    const key = w.key.key;
+    this.ratchetT -= dt;
+    if (key > this.lastKey + 0.0005 && this.ratchetT <= 0) {
+      audio.play('ratchet', { power: key });
+      this.ratchetT = 0.1;
+    }
+    if (key <= 0 && this.lastKey > 0) audio.play('freeze');
+    this.lastKey = key;
+
+    this.fpsAcc += dt;
+    this.fpsFrames++;
+    if (this.fpsAcc >= 0.5) {
+      this.hud.setFps(settings.get().showFps ? this.fpsFrames / this.fpsAcc : null);
+      this.fpsAcc = 0;
+      this.fpsFrames = 0;
+    }
+
+    if (this.tutorial) this.tutorialTick(w);
+  }
+
+  private tutorialTick(w: Windup): void {
+    if (this.round.phase !== 'playing' && this.round.phase !== 'hole-end') return;
+    const t = this.tutorial!;
+    const b = this.sim.position();
+    const p = w.position();
+    const post = this.sim.loaded.windingPosts[0];
+    const before = t.index;
+    t.update({
+      ballDistance: Math.hypot(b[0] - p[0], b[2] - p[2]),
+      ballResting: this.sim.state === 'resting',
+      strokes:
+        this.round.phase === 'hole-end' ? Math.max(1, this.round.strokes) : this.round.strokes,
+      key: w.key.key,
+      sprinting: this.sprintingNow,
+      postDistance: post ? Math.hypot(post[0] - p[0], post[2] - p[2]) : 99,
+      dummyDown: this.dummies.some((d) => d.windup.status === 'topple'),
+      hasGadget: this.inventory.heldBy(0) !== null,
+      usedGadget: this.usedGadget,
+      holed: this.round.phase === 'hole-end',
+    });
+    if (t.index !== before) audio.play('pickup');
+    this.renderTutorialBox();
+  }
+
+  private tutorialKey = '';
+
+  private renderTutorialBox(): void {
+    const t = this.tutorial!;
+    const key = `${t.index}`;
+    if (key === this.tutorialKey) return;
+    this.tutorialKey = key;
+    this.tutorialBox ??= h('div', { id: 'tutorial' });
+    if (!this.tutorialBox.isConnected) document.body.appendChild(this.tutorialBox);
+    const step = t.step;
+    if (!step) {
+      this.hud.setPrompt(null);
+      this.tutorialBox.replaceChildren(
+        h(
+          'div',
+          { class: 'tut-card done' },
+          h('h2', {}, "You're ready!"),
+          h(
+            'p',
+            {},
+            'You walked, hit, sprinted, rewound, bonked, grabbed a gadget and sank the ball. Now go and bonk your friends.',
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            h(
+              'button',
+              { id: 'tutorial-exit', class: 'primary', onclick: () => this.opts.onExit() },
+              'Back to title',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    this.tutorialBox.replaceChildren(
+      h(
+        'div',
+        { class: 'tut-card' },
+        h(
+          'div',
+          { class: 'tut-step' },
+          `Step ${t.index + 1} of ${TUTORIAL_STEPS.length}: ${step.title}`,
+        ),
+        h('div', { class: 'tut-text', id: 'tutorial-text' }, step.prompt),
+        h(
+          'div',
+          { class: 'tut-dots' },
+          ...TUTORIAL_STEPS.map((_, i) =>
+            h('span', { class: i < t.index ? 'done' : i === t.index ? 'now' : '' }),
+          ),
+        ),
+      ),
+    );
+  }
+
   private promptText(canShoot: boolean): string | null {
+    if (this.tutorial) return null;
     if (this.round.phase !== 'playing') return null;
     const w = this.player.windup;
     if (w.status === 'topple') return 'Bonked!';
@@ -461,4 +780,9 @@ export class Game {
     if (this.sim.state === 'resting') return 'Walk up to your ball to hit it';
     return null;
   }
+}
+
+function savedModel(): number {
+  const n = Number(localStorage.getItem('golfwars.windup'));
+  return Number.isInteger(n) && n >= 0 && n < 4 ? n : 0;
 }

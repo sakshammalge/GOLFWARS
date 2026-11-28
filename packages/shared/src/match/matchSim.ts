@@ -35,6 +35,7 @@ import {
 } from './flow.js';
 import { finishBonusFor, finishPlace, scoreHole } from '../scoring.js';
 import { createRng } from '../rng.js';
+import { applyZoneHazards } from '../hazards.js';
 import { GadgetInventory } from '../gadgets/inventory.js';
 import { GadgetEffects } from '../gadgets/effects.js';
 import type { GadgetType } from '../gadgets/types.js';
@@ -190,7 +191,7 @@ export class MatchSim {
   private startHole(): void {
     for (const p of this.players.values()) this.releasePlayer(p);
     this.world?.free();
-    const cw = createCourseWorld(this.hole);
+    const cw = createCourseWorld(this.hole, 'dynamic', this.tickCount);
     this.world = cw.world;
     this.loaded = cw.loaded;
     this.history = [];
@@ -215,7 +216,7 @@ export class MatchSim {
       }
       p.ball = new Ball(this.world, this.loaded);
       // Everyone starts on the tee; Windups fan out around the ball (they cannot collide).
-      p.lane = createCourseWorld(this.hole);
+      p.lane = createCourseWorld(this.hole, 'static');
       p.windup = new Windup(p.slot, p.lane.world, p.lane.loaded, [0, 0, 0]);
       p.windup.respawnNear(p.ball.position(), facing + p.slot * FACING_STEP);
       p.windup.yaw = facing;
@@ -275,6 +276,13 @@ export class MatchSim {
     for (const h of hits) events.push({ k: 'bonk', a: h.attacker, v: h.victim });
 
     this.effects.step(this.tickCount, this.ballMap(live), events);
+    // Hazards are functions of the tick alone (kinematic bodies and timed zones act on balls only).
+    this.loaded.moveHazards(this.tickCount);
+    applyZoneHazards(
+      this.hole.hazards,
+      this.tickCount,
+      live.map((p) => p.ball!),
+    );
     for (const p of live) p.ball!.prepare();
     this.world.step();
     const holedNow: MatchPlayer[] = [];
@@ -375,7 +383,9 @@ export class MatchSim {
       ? fromEntry(inp.entry)
       : { ...NO_INPUT, cameraYaw: inp.entry[2] };
     const shot = inp.entry[5];
-    if (shot && playing && this.tryShot(p, shot)) events.push({ k: 'shot', p: p.slot });
+    if (shot && playing && this.tryShot(p, shot)) {
+      events.push({ k: 'shot', p: p.slot, w: Math.round(Math.min(1, Math.max(0, shot[2])) * 100) });
+    }
     if (input.gadget && playing) this.useGadget(p, events);
     const ev = w.step(input, this.effects.windupEnv(p.slot, w.position()));
     if (ev.swung) {

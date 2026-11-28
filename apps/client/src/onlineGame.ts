@@ -11,7 +11,7 @@ import {
   RingGeometry,
   Vector3,
 } from 'three';
-import { KITCHEN_TABLE, KITCHEN_TABLE_NAME, type Hole } from '@golfwars/courses';
+import { getCourse, secondsUntilActive, zoneActive, type Hole } from '@golfwars/courses';
 import {
   BALANCE,
   GADGET_INFO,
@@ -46,7 +46,12 @@ import {
   type WindupInput,
 } from '@golfwars/shared';
 import { AimPreview } from './aimPreview.js';
-import { buildHoleMeshes, type HoleGroup } from './courseMeshes.js';
+import { audio, spatial, type SfxName } from './audio/audio.js';
+import { HazardViews } from './hazardMeshes.js';
+import { settings } from './settings.js';
+import type { PauseMenu } from './ui/pauseMenu.js';
+import type { SettingsPanel } from './ui/settingsPanel.js';
+import { buildHoleMeshes, buildScenery, type HoleGroup } from './courseMeshes.js';
 import { animateCrate } from './gadgetMeshes.js';
 import { GadgetFx } from './gadgetFx.js';
 import { Hud } from './hud.js';
@@ -58,7 +63,7 @@ import { Nameplates } from './ui/nameplates.js';
 import type { NetPanel } from './ui/netPanel.js';
 import { WindupModel } from './windupModel.js';
 
-const TABLE_COLOR = 0x6f8fb5;
+const TABLE_COLOR = 0x7b5a3c;
 const RING_COLOR_READY = 0x7ddc6b;
 const RING_COLOR_FAR = 0xffffff;
 /** The camera looks at this height above the Windup's feet. */
@@ -82,8 +87,9 @@ class RemoteActor {
     color: number,
     private readonly scene: Group,
     ballScale = 1,
+    model = 0,
   ) {
-    this.model = new WindupModel(color);
+    this.model = new WindupModel(color, model);
     this.ball = new Mesh(
       new IcosahedronGeometry(PHYSICS.ball.radius, 1),
       new MeshStandardMaterial({
@@ -149,6 +155,24 @@ export class OnlineGame {
   private readonly smoother = new VisualSmoother();
   private readonly remotes = new Map<number, RemoteActor>();
   private courseGroup: HoleGroup | null = null;
+  private hazards: HazardViews | null = null;
+  private scenery: Group | null = null;
+  private holes: Hole[] = [];
+  private courseName = '';
+  private paused = false;
+  private fpsAcc = 0;
+  private fpsFrames = 0;
+  private lastKey = 1;
+  private ratchetT = 0;
+  private lastStatus = new Map<number, string>();
+  private lastBallVel = new Map<number, Vec3>();
+  private lastCycle = new Map<string, number>();
+  private lastWarn = false;
+  private lastPhase: MatchPhase | '' = '';
+  /** Last interpolated positions (for positional sound). */
+  private lastWindupPos = new Map<number, Vec3>();
+  private lastBallPos = new Map<number, Vec3>();
+  private earPos: Vec3 = [0, 0, 0];
 
   private active = false;
   private holeIndex = -1;
@@ -185,6 +209,7 @@ export class OnlineGame {
   constructor(
     private readonly stage: Stage,
     private readonly panel: NetPanel,
+    private readonly shell: { pause: PauseMenu; settingsPanel: SettingsPanel; leave(): void },
   ) {
     this.table.receiveShadow = true;
     this.ring.rotation.x = -Math.PI / 2;
@@ -192,6 +217,12 @@ export class OnlineGame {
     this.stage.scene.add(this.sceneGroup);
     this.stage.rig.onRightClick = () => (this.swingQueued = this.active);
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && !e.repeat && this.active && !this.shell.settingsPanel.visible) {
+        if (this.paused) this.resume();
+        else this.pauseGame();
+        return;
+      }
+      if (this.paused) return;
       if (e.code === 'KeyF' && !e.repeat && this.active) this.swingQueued = true;
       if (e.code === 'KeyQ' && !e.repeat && this.active && !(e.target instanceof HTMLInputElement))
         this.gadgetQueued = true;
@@ -203,6 +234,27 @@ export class OnlineGame {
     this.sceneGroup.visible = false;
 
     this.installCheats();
+  }
+
+  private pauseActions() {
+    return {
+      resume: () => this.resume(),
+      settings: () =>
+        this.shell.settingsPanel.show(() => this.shell.pause.show(this.pauseActions())),
+      leave: () => this.shell.leave(),
+      note: 'The match keeps running: your Windup stands still while you are in the menu.',
+    };
+  }
+
+  private pauseGame(): void {
+    this.paused = true;
+    this.controls.cancel();
+    this.shell.pause.show(this.pauseActions());
+  }
+
+  private resume(): void {
+    this.paused = false;
+    this.shell.pause.hide();
   }
 
   /** Hooks this game up to a (new) connection's snapshots and events. */
@@ -219,6 +271,9 @@ export class OnlineGame {
   begin(): void {
     if (this.active) return;
     this.active = true;
+    this.paused = false;
+    this.shell.pause.hide();
+    audio.setTrack('hole');
     this.hud.setVisible(true);
     this.sceneGroup.visible = true;
     this.holeIndex = -1;
@@ -236,6 +291,8 @@ export class OnlineGame {
   end(): void {
     if (!this.active) return;
     this.active = false;
+    this.shell.pause.hide();
+    audio.setRoll(0);
     this.hud.setVisible(false);
     this.sceneGroup.visible = false;
     this.leaderboard.hide();
@@ -258,6 +315,11 @@ export class OnlineGame {
   private disposeHole(): void {
     if (this.courseGroup) this.stage.scene.remove(this.courseGroup);
     this.courseGroup = null;
+    if (this.hazards) this.stage.scene.remove(this.hazards.group);
+    this.hazards?.dispose();
+    this.hazards = null;
+    if (this.scenery) this.stage.scene.remove(this.scenery);
+    this.scenery = null;
     if (this.ownModel) {
       this.sceneGroup.remove(this.ownModel.group);
       this.ownModel.dispose();
@@ -275,24 +337,33 @@ export class OnlineGame {
   private loadHole(index: number): void {
     this.disposeHole();
     this.holeIndex = index;
-    const hole = KITCHEN_TABLE[index] ?? KITCHEN_TABLE[0]!;
+    this.readCourse();
+    const hole = this.holes[index] ?? this.holes[0]!;
     this.hole = hole;
-    this.course = createCourseWorld(hole);
-    this.scratch = new GolfSim(hole);
+    // Windups see hazards in their neutral state only (the tilter as a flat plank): the moving ones
+    // act on balls, which the client never simulates, so prediction stays exact.
+    this.course = createCourseWorld(hole, 'static');
+    this.scratch = new GolfSim(hole, 'static');
     const windup = new Windup(this.slot, this.course.world, this.course.loaded, [0, 0, 0]);
     // Sequence numbers must keep counting across holes (the server drops old ones).
     if (this.predictor) this.predictor.replaceWindup(windup);
     else this.predictor = new Predictor(windup, (w) => this.windupEnv(w));
     this.windupLive = true;
-    this.ownModel = new WindupModel(colorHex(this.myColor()));
+    this.ownModel = new WindupModel(colorHex(this.myColor()), this.myWindup());
     this.sceneGroup.add(this.ownModel.group);
     this.ready = false;
     this.smoother.reset();
 
     this.courseGroup = buildHoleMeshes(hole, { crates: true });
     this.stage.scene.add(this.courseGroup);
+    this.hazards = new HazardViews(hole);
+    this.stage.scene.add(this.hazards.group);
+    this.lastCycle.clear();
+    this.lastWarn = false;
     const b = this.course.loaded.bounds;
     this.table.position.set((b.minX + b.maxX) / 2, b.minY - 0.5 - 0.01, (b.minZ + b.maxZ) / 2);
+    this.scenery = buildScenery(hole, b);
+    this.stage.scene.add(this.scenery);
     this.stage.fitShadows(
       (b.minX + b.maxX) / 2,
       (b.minZ + b.maxZ) / 2,
@@ -314,6 +385,17 @@ export class OnlineGame {
     return this.players.find((p) => p.slot === this.slot)?.color ?? 0;
   }
 
+  private myWindup(): number {
+    return this.players.find((p) => p.slot === this.slot)?.windup ?? 0;
+  }
+
+  /** The holes of the course the host picked (read from the room state). */
+  private readCourse(): void {
+    const c = getCourse(this.conn.state?.course);
+    this.holes = c.holes;
+    this.courseName = c.name;
+  }
+
   // --------------------------------------------------------------- network
 
   /** Room state changed: roster, scores, phase, timer. */
@@ -323,7 +405,8 @@ export class OnlineGame {
     if (!state?.players) return;
     this.readSlot();
     this.players = readPlayers(state);
-    const holes = KITCHEN_TABLE;
+    this.readCourse();
+    const holes = this.holes;
     const pars = holes.map((h) => h.par);
     this.leaderboard.update(this.players, this.conn.sessionId);
 
@@ -344,7 +427,7 @@ export class OnlineGame {
     if (mp === 'results') {
       this.board.show(
         this.players,
-        KITCHEN_TABLE_NAME,
+        this.courseName,
         holes.map((h) => h.name),
         pars,
         this.conn.sessionId,
@@ -364,14 +447,19 @@ export class OnlineGame {
 
   private updateStrokesText(mp: MatchPhase, idx: number): void {
     const state = this.conn.state;
-    const hole = KITCHEN_TABLE[idx] ?? KITCHEN_TABLE[0]!;
+    const hole = this.holes[idx] ?? this.holes[0];
+    if (!hole) return;
     const me = this.players.find((p) => p.slot === this.slot);
     const left = state?.timeLeft as number;
-    const clock =
-      mp === 'playing' ? `  |  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-    this.hud.setStrokes(
-      `Hole ${idx + 1}: ${hole.name}  |  Strokes ${me?.strokes ?? 0}  |  Par ${hole.par}${clock}`,
-    );
+    this.hud.setInfo({
+      hole: idx + 1,
+      holes: this.holes.length,
+      name: hole.name,
+      par: hole.par,
+      strokes: me?.strokes ?? 0,
+      clock:
+        mp === 'playing' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : null,
+    });
   }
 
   private onSnapshot(snap: Snapshot): void {
@@ -382,6 +470,12 @@ export class OnlineGame {
       this.loadHole(snap.holeIndex);
     }
     this.latest = snap;
+    if (snap.phase !== this.phase || this.lastPhase === '') {
+      if (snap.phase === 'hole-intro') audio.play('holeStart');
+      if (snap.phase === 'hole-end') audio.play('holeEnd');
+      audio.setTrack(snap.phase === 'results' ? 'lobby' : 'hole');
+      this.lastPhase = snap.phase;
+    }
     this.phase = snap.phase;
     if (snap.own && this.predictor) {
       const r = this.predictor.reconcile(snap.ack, snap.own);
@@ -419,17 +513,25 @@ export class OnlineGame {
     for (const e of events) {
       switch (e.k) {
         case 'bonk':
-          if (e.v === this.slot) this.hud.showToast(`${name(e.a)} bonked you!`);
-          else if (e.a === this.slot) this.hud.showToast(`Bonk! ${name(e.v)} is down`);
+          this.sfxAt('bonk', this.lastWindupPos.get(e.v) ?? null);
+          if (e.v === this.slot) {
+            this.hud.showToast(`${name(e.a)} bonked you!`);
+            this.stage.rig.shake(0.5);
+          } else if (e.a === this.slot) this.hud.showToast(`Bonk! ${name(e.v)} is down`);
           break;
         case 'oob':
-          if (e.p === this.slot) this.hud.showToast('Out of bounds! +1 stroke');
+          if (e.p === this.slot) {
+            this.hud.showToast('Out of bounds! +1 stroke');
+            audio.play('oob');
+          }
           break;
         case 'fell':
           if (e.p === this.slot)
             this.hud.showToast('Fell off the table! Back to your ball (no penalty)');
           break;
         case 'holed': {
+          this.sfxAt('cup', this.lastBallPos.get(e.p) ?? null);
+          if (e.p === this.slot) this.stage.rig.shake(0.35);
           const bonus = e.b < 0 ? ` (${e.b} bonus)` : '';
           this.hud.showToast(
             e.p === this.slot
@@ -442,13 +544,29 @@ export class OnlineGame {
           if (e.p === this.slot) this.hud.showToast("Time's up! Par + 3 for this hole");
           break;
         case 'shot':
-          if (e.p !== this.slot) this.remotes.get(e.p)?.model.playShot();
+          if (e.p !== this.slot) {
+            this.remotes.get(e.p)?.model.playShot();
+            const p = (e.w ?? 50) / 100;
+            const at = this.lastBallPos.get(e.p) ?? null;
+            this.sfxAt('swing', at, p);
+            this.sfxAt('hit', at, p);
+          }
           break;
         case 'pickup':
           // Only the picker is told which gadget it got.
-          if (e.p === this.slot) this.hud.showToast(`${GADGET_INFO[e.g].name}! Press Q to use it`);
+          if (e.p === this.slot) {
+            this.hud.showToast(`${GADGET_INFO[e.g].name}! Press Q to use it`);
+            audio.play('pickup');
+          } else this.sfxAt('pickup', this.lastWindupPos.get(e.p) ?? null);
+          break;
+        case 'trap':
+          this.sfxAt('pop', this.lastBallPos.get(e.p) ?? null);
+          break;
+        case 'stick':
+          this.sfxAt('gum', this.lastBallPos.get(e.p) ?? null);
           break;
         case 'use':
+          this.sfxAt(e.g, this.lastWindupPos.get(e.p) ?? null);
           this.hud.showToast(
             e.p === this.slot
               ? `You used the ${GADGET_INFO[e.g].name}`
@@ -461,13 +579,23 @@ export class OnlineGame {
     }
   }
 
+  /** Plays a sound at a world position (distance falloff and panning); null position = at the listener. */
+  private sfxAt(name: SfxName, pos: Vec3 | null, power?: number): void {
+    if (!pos) {
+      audio.play(name, { power });
+      return;
+    }
+    const { gain, pan } = spatial(this.earPos, this.stage.rig.yaw, pos);
+    audio.play(name, { power, gain, pan });
+  }
+
   // ------------------------------------------------------------------ input
 
   private buildInput(): WindupInput {
     const k = this.stage.keys;
     const base = { ...NO_INPUT, cameraYaw: this.stage.rig.yaw };
     const me = this.players.find((p) => p.slot === this.slot);
-    if (this.phase !== 'playing' || me?.abandoned) {
+    if (this.phase !== 'playing' || me?.abandoned || this.paused) {
       this.swingQueued = false;
       this.gadgetQueued = false;
       return base;
@@ -516,6 +644,8 @@ export class OnlineGame {
     this.pendingShot = [this.stage.rig.yaw, aimOffset, power];
     this.shotLockUntil = performance.now() + SHOT_LOCKOUT_MS;
     this.ownModel?.playShot();
+    audio.play('swing', { power });
+    audio.play('hit', { power });
     this.controls.resetAim();
   }
 
@@ -632,7 +762,8 @@ export class OnlineGame {
       dt,
     });
 
-    const canShoot = this.canShoot();
+    this.sounds(dt, now, renderTick, rps, own, w);
+    const canShoot = this.canShoot() && !this.paused;
     this.controls.setEnabled(canShoot);
     this.controls.update(dt);
     this.hud.setPower(this.controls.charging ? this.controls.power : null);
@@ -664,6 +795,88 @@ export class OnlineGame {
     this.updateDebug(dt, now, w);
   }
 
+  /** Hazard drawing and sounds, positional sounds from interpolated state, FPS counter. */
+  private sounds(
+    dt: number,
+    now: number,
+    renderTick: number,
+    rps: RenderPlayer[],
+    own: Vec3 | null,
+    w: Windup | undefined,
+  ): void {
+    const t = this.stage.rig.target;
+    this.earPos = [t.x, t.y, t.z];
+    this.hazards?.update(renderTick, now / 1000);
+    // Live hazards: toaster pop and steam sounds, plus the HUD warning.
+    let warn: string | null = null;
+    if (this.hole && this.hazards && this.phase === 'playing') {
+      const hz = this.hazards.warning(this.hole, renderTick);
+      if (hz) {
+        const secs = secondsUntilActive(hz, renderTick);
+        warn =
+          hz.kind === 'popper'
+            ? `Toaster pops in ${Math.max(1, Math.ceil(secs))}!`
+            : secs <= 0
+              ? 'Steam vent blowing!'
+              : `Steam vent in ${Math.max(1, Math.ceil(secs))}!`;
+      }
+    }
+    this.hud.setHazard(warn);
+    if (warn && !this.lastWarn) audio.play('warn');
+    this.lastWarn = warn !== null;
+    for (const hz of this.hole?.hazards ?? []) {
+      if (hz.kind !== 'popper' && hz.kind !== 'gust') continue;
+      const on = zoneActive(hz, renderTick);
+      const prev = this.lastCycle.get(hz.id) ?? 0;
+      if (on && !prev && this.phase === 'playing')
+        this.sfxAt(hz.kind === 'popper' ? 'toaster' : 'steam', hz.position as Vec3);
+      this.lastCycle.set(hz.id, on ? 1 : 0);
+    }
+    // Per-player sounds from interpolated state: topple/freeze/swing edges and ball bounces.
+    for (const rp of rps) {
+      const wd = rp.windup;
+      this.lastWindupPos.set(rp.slot, wd.pos);
+      this.lastBallPos.set(rp.slot, rp.ball.pos);
+      const status = rp.slot === this.slot && w ? w.status : wd.status;
+      const prev = this.lastStatus.get(rp.slot);
+      if (prev !== undefined && prev !== status) {
+        const at = rp.slot === this.slot && own ? own : wd.pos;
+        if (status === 'topple') this.sfxAt('topple', at);
+        if (status === 'frozen') this.sfxAt('freeze', at);
+        if (status === 'swing' && rp.slot !== this.slot) this.sfxAt('swing', at, 0.6);
+      }
+      this.lastStatus.set(rp.slot, status);
+      const pv = this.lastBallVel.get(rp.slot);
+      const v = rp.ball.vel;
+      if (pv && rp.ball.phase === 'moving') {
+        const dv = Math.hypot(v[0] - pv[0], v[1] - pv[1], v[2] - pv[2]);
+        if (dv > 2.5 * (dt > 0 ? Math.min(2, dt * 60) : 1))
+          this.sfxAt('bounce', rp.ball.pos, Math.min(1, dv / 10));
+      }
+      this.lastBallVel.set(rp.slot, v);
+      if (rp.slot === this.slot) {
+        audio.setRoll(rp.ball.phase === 'moving' ? Math.hypot(v[0], v[2]) : 0);
+      }
+    }
+    if (w && this.ready) {
+      this.ratchetT -= dt;
+      const key = w.key.key;
+      if (key > this.lastKey + 0.0005 && this.ratchetT <= 0 && this.phase === 'playing') {
+        audio.play('ratchet', { power: key });
+        this.ratchetT = 0.1;
+      }
+      this.lastKey = key;
+    }
+    if (this.phase === 'playing') audio.setHoleTimeLeft(this.conn.state?.timeLeft ?? 99);
+    this.fpsAcc += dt;
+    this.fpsFrames++;
+    if (this.fpsAcc >= 0.5) {
+      this.hud.setFps(settings.get().showFps ? this.fpsFrames / this.fpsAcc : null);
+      this.fpsAcc = 0;
+      this.fpsFrames = 0;
+    }
+  }
+
   /**
    * Gadget influence on the own Windup, as far as the client can know it: gum patches are static
    * and in every snapshot, so slowing is predicted exactly. A Desk Fan's wind is not predicted
@@ -683,7 +896,8 @@ export class OnlineGame {
     let a = this.remotes.get(slot);
     if (!a) {
       const color = this.players.find((p) => p.slot === slot)?.color ?? slot;
-      a = new RemoteActor(colorHex(color), this.sceneGroup, slot === this.slot ? 1 : 0.88);
+      const wm = this.players.find((p) => p.slot === slot)?.windup ?? 0;
+      a = new RemoteActor(colorHex(color), this.sceneGroup, slot === this.slot ? 1 : 0.88, wm);
       // The own slot only uses the ball: hide its (unused) model.
       if (slot === this.slot) a.model.group.visible = false;
       this.remotes.set(slot, a);
@@ -820,8 +1034,28 @@ export class OnlineGame {
       /** Sends a test-hook message (only honoured by a server started with GOLFWARS_CHEATS=1). */
       cheat: (k: string) => this.conn?.send('cheat', { k }),
       /** Test hook: give yourself a gadget / stand beside crate `i` (dx metres along x). */
-      tp: (x: number, z: number, yaw = 0) => this.conn?.send('cheat', { k: 'tp', x, z, yaw }),
-      ballAt: (x: number, z: number) => this.conn?.send('cheat', { k: 'ballat', x, z }),
+      tp: (x: number, z: number, yaw = 0, y = 0) =>
+        this.conn?.send('cheat', { k: 'tp', x, y, z, yaw }),
+      ballAt: (x: number, z: number, y = 0) => this.conn?.send('cheat', { k: 'ballat', x, y, z }),
+      /** Test hook: camera distance / pitch (radians) for the wide screenshots. */
+      cam: (distance: number, pitch: number) => {
+        this.stage.rig.distance = distance;
+        this.stage.rig.pitch = pitch;
+        this.stage.rig.maxDistance = Math.max(distance, 18);
+      },
+      pinCamera: (p: [number, number, number] | null) => this.stage.rig.pin(p),
+      /** A toaster / steam vent is firing right now (the screenshot script waits for it). */
+      hazardActive: () => {
+        const t = this.conn?.snapClock.renderTick(performance.now()) ?? 0;
+        return (this.hole?.hazards ?? []).some(
+          (hz) =>
+            hz.kind === 'gust'
+              ? zoneActive(hz, t)
+              : hz.kind === 'popper' && secondsUntilActive(hz, t) <= 0.7, // warning toast showing, pop imminent
+        );
+      },
+      hazardIds: () => this.hole?.hazards.map((h) => h.id) ?? [],
+      renderTick: () => this.conn?.snapClock.renderTick(performance.now()) ?? 0,
       shootBall: (yaw: number, power: number) =>
         this.conn?.send('cheat', { k: 'shoot', yaw, power }),
       effects: () => this.latest?.effects ?? [],

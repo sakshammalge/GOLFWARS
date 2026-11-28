@@ -1,4 +1,4 @@
-import { KITCHEN_TABLE, parseHole, type Surface } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE, parseHole, type Surface } from '@golfwars/courses';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PHYSICS, STEP_DT } from './config.js';
 import { GolfSim, initPhysics, previewShot, type StepEvents, type Vec3 } from './golfSim.js';

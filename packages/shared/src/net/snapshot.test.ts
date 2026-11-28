@@ -1,4 +1,4 @@
-import { KITCHEN_TABLE } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE } from '@golfwars/courses';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MatchSim } from '../match/matchSim.js';
 import { initPhysics } from '../physics/golfSim.js';

@@ -8,6 +8,8 @@ export const PlayerState = schema(
     slot: 'uint8',
     /** Index into `PLAYER_COLORS`. */
     color: 'uint8',
+    /** Index into `WINDUP_MODELS` (duplicates allowed). */
+    windup: 'uint8',
     ready: 'boolean',
     /** False while the socket is down and the seat is held for a reconnect. */
     connected: 'boolean',
@@ -44,6 +46,8 @@ export const GolfState = schema(
     matchPhase: 'string',
     holeIndex: 'uint8',
     holeCount: 'uint8',
+    /** Id of the chosen course (see `COURSES`); the host picks it in the lobby. */
+    course: 'string',
     /** Whole seconds left on the hole timer / phase banner. */
     timeLeft: 'uint16',
     hostId: 'string',

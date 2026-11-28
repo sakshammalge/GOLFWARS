@@ -1,3 +1,4 @@
+import { PRACTICE_HOLES } from '@golfwars/courses';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from 'colyseus.js';
 import {
@@ -18,6 +19,7 @@ let url: string;
 
 beforeAll(async () => {
   server = createGameServer({
+    holes: PRACTICE_HOLES,
     match: { ...MATCH, introSeconds: 0.2, holeEndSeconds: 0.4 },
     reconnectSeconds: 2,
   });

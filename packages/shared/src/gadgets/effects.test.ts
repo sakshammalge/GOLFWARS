@@ -1,4 +1,4 @@
-import { KITCHEN_TABLE } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE } from '@golfwars/courses';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BALANCE } from '../balance.js';
 import { Windup, NO_INPUT, type WindupEnv } from '../character/index.js';

@@ -1,4 +1,4 @@
-import { KITCHEN_TABLE } from '@golfwars/courses';
+import { PRACTICE_HOLES as KITCHEN_TABLE } from '@golfwars/courses';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NO_INPUT, Windup, type WindupInput } from '../character/windup.js';
 import { MATCH } from './config.js';

@@ -1,0 +1,1261 @@
+{
+  "id": "kt-5",
+  "name": "Fruit Bowl Loop",
+  "par": 4,
+  "theme": "fruitbowl",
+  "tee": [
+    7,
+    0,
+    0
+  ],
+  "startYaw": 0,
+  "pieces": [
+    {
+      "type": "floor",
+      "position": [
+        7,
+        -0.2,
+        0
+      ],
+      "rotation": 180,
+      "size": [
+        3.6,
+        0.4,
+        1.8474
+      ],
+      "surface": "felt",
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        6.7615,
+        -0.2,
+        -1.8117
+      ],
+      "rotation": 195,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -5,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        6.0622,
+        -0.2,
+        -3.5
+      ],
+      "rotation": 210,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -10,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        4.9497,
+        -0.2,
+        -4.9497
+      ],
+      "rotation": 225,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        3.5,
+        -0.2,
+        -6.0622
+      ],
+      "rotation": 240,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        1.8117,
+        -0.2,
+        -6.7615
+      ],
+      "rotation": 255,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        0,
+        -0.2,
+        -7
+      ],
+      "rotation": 270,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -1.8117,
+        -0.2,
+        -6.7615
+      ],
+      "rotation": 285,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        -3.5,
+        -0.2,
+        -6.0622
+      ],
+      "rotation": 300,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -4.9497,
+        -0.2,
+        -4.9497
+      ],
+      "rotation": 315,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        -6.0622,
+        -0.2,
+        -3.5
+      ],
+      "rotation": 330,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -6.7615,
+        -0.2,
+        -1.8117
+      ],
+      "rotation": 345,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        -7,
+        -0.2,
+        0
+      ],
+      "rotation": 360,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -6.7615,
+        -0.2,
+        1.8117
+      ],
+      "rotation": 375,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        -6.0622,
+        -0.2,
+        3.5
+      ],
+      "rotation": 390,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -4.9497,
+        -0.2,
+        4.9497
+      ],
+      "rotation": 405,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -14,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        -3.5,
+        -0.2,
+        6.0622
+      ],
+      "rotation": 420,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -10,
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        -1.8117,
+        -0.2,
+        6.7615
+      ],
+      "rotation": 435,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "wood",
+      "bank": -5,
+      "color": 15764012
+    },
+    {
+      "type": "floor",
+      "position": [
+        0,
+        -0.2,
+        7
+      ],
+      "rotation": 450,
+      "size": [
+        3.6,
+        0.4,
+        1.8474
+      ],
+      "surface": "felt",
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        3.5,
+        -0.2,
+        6.0622
+      ],
+      "rotation": 480,
+      "size": [
+        3.6,
+        0.4,
+        1.8474
+      ],
+      "surface": "felt",
+      "color": 14710298
+    },
+    {
+      "type": "floor",
+      "position": [
+        0.875,
+        -0.2,
+        0
+      ],
+      "rotation": 0,
+      "size": [
+        8.75,
+        0.4,
+        1.8
+      ],
+      "surface": "felt",
+      "color": 9224530
+    },
+    {
+      "type": "floor",
+      "position": [
+        -1,
+        -0.2,
+        -2.2
+      ],
+      "rotation": 0,
+      "size": [
+        5,
+        0.4,
+        2.6
+      ],
+      "surface": "felt",
+      "color": 9224530
+    },
+    {
+      "type": "floor",
+      "position": [
+        -1,
+        -0.2,
+        2.2
+      ],
+      "rotation": 0,
+      "size": [
+        5,
+        0.4,
+        2.6
+      ],
+      "surface": "felt",
+      "color": 9224530
+    },
+    {
+      "type": "cup",
+      "position": [
+        1.8117,
+        -0.2,
+        6.7615
+      ],
+      "rotation": 465,
+      "size": [
+        3.6,
+        0.4,
+        2.1274
+      ],
+      "surface": "felt"
+    },
+    {
+      "type": "wall",
+      "position": [
+        8.9,
+        0.4,
+        0
+      ],
+      "rotation": 180,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        8.5967,
+        0.4,
+        -2.3035
+      ],
+      "rotation": 195,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        7.7076,
+        0.4,
+        -4.45
+      ],
+      "rotation": 210,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        4.4167,
+        0.4,
+        -2.55
+      ],
+      "rotation": 210,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        6.2933,
+        0.4,
+        -6.2933
+      ],
+      "rotation": 225,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        3.6062,
+        0.4,
+        -3.6062
+      ],
+      "rotation": 225,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        4.45,
+        0.4,
+        -7.7076
+      ],
+      "rotation": 240,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        2.55,
+        0.4,
+        -4.4167
+      ],
+      "rotation": 240,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        2.3035,
+        0.4,
+        -8.5967
+      ],
+      "rotation": 255,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        1.32,
+        0.4,
+        -4.9262
+      ],
+      "rotation": 255,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        0,
+        0.4,
+        -8.9
+      ],
+      "rotation": 270,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        0,
+        0.4,
+        -5.1
+      ],
+      "rotation": 270,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -2.3035,
+        0.4,
+        -8.5967
+      ],
+      "rotation": 285,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -1.32,
+        0.4,
+        -4.9262
+      ],
+      "rotation": 285,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.45,
+        0.4,
+        -7.7076
+      ],
+      "rotation": 300,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -2.55,
+        0.4,
+        -4.4167
+      ],
+      "rotation": 300,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -6.2933,
+        0.4,
+        -6.2933
+      ],
+      "rotation": 315,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -3.6062,
+        0.4,
+        -3.6062
+      ],
+      "rotation": 315,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -7.7076,
+        0.4,
+        -4.45
+      ],
+      "rotation": 330,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.4167,
+        0.4,
+        -2.55
+      ],
+      "rotation": 330,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -8.5967,
+        0.4,
+        -2.3035
+      ],
+      "rotation": 345,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.9262,
+        0.4,
+        -1.32
+      ],
+      "rotation": 345,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -8.9,
+        0.4,
+        0
+      ],
+      "rotation": 360,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -5.1,
+        0.4,
+        0
+      ],
+      "rotation": 360,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -8.5967,
+        0.4,
+        2.3035
+      ],
+      "rotation": 375,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.9262,
+        0.4,
+        1.32
+      ],
+      "rotation": 375,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -7.7076,
+        0.4,
+        4.45
+      ],
+      "rotation": 390,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.4167,
+        0.4,
+        2.55
+      ],
+      "rotation": 390,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -6.2933,
+        0.4,
+        6.2933
+      ],
+      "rotation": 405,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -3.6062,
+        0.4,
+        3.6062
+      ],
+      "rotation": 405,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -4.45,
+        0.4,
+        7.7076
+      ],
+      "rotation": 420,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -2.55,
+        0.4,
+        4.4167
+      ],
+      "rotation": 420,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -2.3035,
+        0.4,
+        8.5967
+      ],
+      "rotation": 435,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        -1.32,
+        0.4,
+        4.9262
+      ],
+      "rotation": 435,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        0,
+        0.4,
+        8.9
+      ],
+      "rotation": 450,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        0,
+        0.4,
+        5.1
+      ],
+      "rotation": 450,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        2.3035,
+        0.4,
+        8.5967
+      ],
+      "rotation": 465,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        1.32,
+        0.4,
+        4.9262
+      ],
+      "rotation": 465,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        4.45,
+        0.4,
+        7.7076
+      ],
+      "rotation": 480,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        2.55,
+        0.4,
+        4.4167
+      ],
+      "rotation": 480,
+      "size": [
+        0.3,
+        2.6,
+        2.1774
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        5.1,
+        0.4,
+        1.4
+      ],
+      "rotation": 0,
+      "size": [
+        0.3,
+        2.6,
+        1
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        5.1,
+        0.4,
+        -1.4
+      ],
+      "rotation": 0,
+      "size": [
+        0.3,
+        2.6,
+        1
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        6.9189,
+        0.4,
+        1.0622
+      ],
+      "rotation": 261.2722,
+      "size": [
+        0.3,
+        2.6,
+        4.2
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "wall",
+      "position": [
+        4.3793,
+        0.4,
+        5.4609
+      ],
+      "rotation": 578.7278,
+      "size": [
+        0.3,
+        2.6,
+        4.2
+      ],
+      "surface": "wood",
+      "color": 8014378
+    },
+    {
+      "type": "windingPost",
+      "position": [
+        2,
+        0.6,
+        -1.8
+      ],
+      "rotation": 0,
+      "size": [
+        0.4,
+        1.2,
+        0.4
+      ],
+      "surface": "wood"
+    },
+    {
+      "type": "crate",
+      "position": [
+        -2,
+        0.3,
+        0
+      ],
+      "rotation": 0
+    },
+    {
+      "type": "crate",
+      "position": [
+        0,
+        0.3,
+        2.5
+      ],
+      "rotation": 0
+    }
+  ],
+  "cup": {
+    "position": [
+      1.8117,
+      0,
+      6.7615
+    ]
+  },
+  "hazards": [
+    {
+      "kind": "roller",
+      "id": "orange",
+      "radius": 0.55,
+      "path": {
+        "type": "circle",
+        "center": [
+          0,
+          0.55,
+          0
+        ],
+        "radius": 7
+      },
+      "periodSeconds": 15,
+      "phase": 0.15,
+      "reverse": true,
+      "color": 16747546,
+      "look": "orange"
+    }
+  ],
+  "route": [
+    [
+      7,
+      0
+    ],
+    [
+      6.7615,
+      -1.8117
+    ],
+    [
+      6.0622,
+      -3.5
+    ],
+    [
+      4.9497,
+      -4.9497
+    ],
+    [
+      3.5,
+      -6.0622
+    ],
+    [
+      1.8117,
+      -6.7615
+    ],
+    [
+      0,
+      -7
+    ],
+    [
+      -1.8117,
+      -6.7615
+    ],
+    [
+      -3.5,
+      -6.0622
+    ],
+    [
+      -4.9497,
+      -4.9497
+    ],
+    [
+      -6.0622,
+      -3.5
+    ],
+    [
+      -6.7615,
+      -1.8117
+    ],
+    [
+      -7,
+      0
+    ],
+    [
+      -6.7615,
+      1.8117
+    ],
+    [
+      -6.0622,
+      3.5
+    ],
+    [
+      -4.9497,
+      4.9497
+    ],
+    [
+      -3.5,
+      6.0622
+    ],
+    [
+      -1.8117,
+      6.7615
+    ],
+    [
+      0,
+      7
+    ],
+    [
+      1.095,
+      6.9138
+    ]
+  ]
+}

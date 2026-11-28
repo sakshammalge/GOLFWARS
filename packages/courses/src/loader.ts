@@ -1,10 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider, World } from '@dimforge/rapier3d-compat';
 import { holeBounds, pieceBoxes, pieceQuaternion, type Bounds, type Quat } from './geometry.js';
+import { hazardPose } from './hazards.js';
 import {
   CUP_PIT_DEPTH,
   resolveSize,
   resolveSurface,
+  type Hazard,
   type Hole,
   type Piece,
   type Surface,
@@ -24,6 +26,19 @@ export interface LoadOptions {
   bumperRestitution: number;
 }
 
+/**
+ * How hazards are put in a world. `dynamic`: kinematic bodies you move with
+ * `LoadedHole.moveHazards(tick)` (the ball world). `static`: what Windups walk on (a tilter as a
+ * flat plank; sliders and rollers do not exist). `none`: no hazard colliders at all.
+ */
+export type HazardMode = 'dynamic' | 'static' | 'none';
+
+/** A kinematic hazard that exists in a world. */
+export interface LoadedHazard {
+  hazard: Hazard;
+  body: RAPIER.RigidBody;
+}
+
 export interface LoadedHole {
   hole: Hole;
   bounds: Bounds;
@@ -41,13 +56,25 @@ export interface LoadedHole {
   windingPosts: Vec3[];
   /** Gadget crate centres in hole order (crate pieces have no collider; the sim checks proximity). */
   crates: Vec3[];
+  /** Kinematic hazards present in this world (dynamic mode only). */
+  kinematic: LoadedHazard[];
+  /** Moves every kinematic hazard to its pose at `tick` (call once per step, before stepping). */
+  moveHazards(tick: number): void;
+  /** Teleports every kinematic hazard to its pose at `tick` (no push; for tools and tests). */
+  setHazardsAt(tick: number): void;
 }
 
 /**
  * Creates the static colliders of a hole in a Rapier world. Pure physics, no rendering, so the
  * server can use it unchanged. `RAPIER.init()` must have completed before calling.
  */
-export function loadHoleIntoWorld(world: World, hole: Hole, opts: LoadOptions): LoadedHole {
+export function loadHoleIntoWorld(
+  world: World,
+  hole: Hole,
+  opts: LoadOptions,
+  mode: HazardMode = 'dynamic',
+  startTick = 0,
+): LoadedHole {
   const surfaceByCollider = new Map<number, Surface>();
   let cupSensor: Collider | null = null;
   const windingPosts: Vec3[] = [];
@@ -110,7 +137,59 @@ export function loadHoleIntoWorld(world: World, hole: Hole, opts: LoadOptions): 
   }
 
   if (!cupSensor) throw new Error(`hole ${hole.id} has no cup piece`);
+
+  const kinematic: LoadedHazard[] = [];
+  if (mode !== 'none') {
+    for (const hz of hole.hazards) {
+      if (hz.kind === 'popper' || hz.kind === 'gust') continue;
+      const dynamic = mode === 'dynamic';
+      if (hz.kind !== 'tilter' && !dynamic) continue;
+      const surface = hz.kind === 'roller' ? 'felt' : hz.surface;
+      const mat = opts.surfaces[surface];
+      const pose = hazardPose(hz, dynamic ? startTick : 0)!;
+      if (!dynamic) {
+        const hy = ((hz.kind === 'tilter' ? hz.rotation : 0) * Math.PI) / 360;
+        pose.quat = [0, Math.sin(hy), 0, Math.cos(hy)]; // neutral: flat, yawed only
+      }
+      const body = world.createRigidBody(
+        (dynamic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.fixed())
+          .setTranslation(...pose.pos)
+          .setRotation(toRapierQuat(pose.quat)),
+      );
+      const shape =
+        hz.kind === 'roller'
+          ? RAPIER.ColliderDesc.ball(hz.radius)
+          : RAPIER.ColliderDesc.cuboid(hz.size[0] / 2, hz.size[1] / 2, hz.size[2] / 2);
+      const c = world.createCollider(
+        shape
+          .setFriction(mat.friction)
+          .setRestitution(hz.kind === 'roller' ? 0.5 : opts.wallRestitution),
+        body,
+      );
+      surfaceByCollider.set(c.handle, surface);
+      if (dynamic) kinematic.push({ hazard: hz, body });
+    }
+  }
+  const moveHazards = (tick: number): void => {
+    for (const k of kinematic) {
+      const pose = hazardPose(k.hazard, tick)!;
+      k.body.setNextKinematicTranslation({ x: pose.pos[0], y: pose.pos[1], z: pose.pos[2] });
+      k.body.setNextKinematicRotation(toRapierQuat(pose.quat));
+    }
+  };
+  const setHazardsAt = (tick: number): void => {
+    for (const k of kinematic) {
+      const pose = hazardPose(k.hazard, tick)!;
+      k.body.setTranslation({ x: pose.pos[0], y: pose.pos[1], z: pose.pos[2] }, true);
+      k.body.setRotation(toRapierQuat(pose.quat), true);
+      k.body.setNextKinematicTranslation({ x: pose.pos[0], y: pose.pos[1], z: pose.pos[2] });
+      k.body.setNextKinematicRotation(toRapierQuat(pose.quat));
+    }
+  };
   return {
+    kinematic,
+    moveHazards,
+    setHazardsAt,
     hole,
     bounds: holeBounds(hole),
     cupSensor,
